@@ -6,6 +6,7 @@
 return [
     'db' => [
         'host' => 'localhost',
+        'port' => 3306,          // Websupport používa vlastný port (uvidíte ho pri databáze)
         'name' => 'dominika',
         'user' => 'root',
         'pass' => '',
