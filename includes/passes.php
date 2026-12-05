@@ -139,7 +139,25 @@ function client_for(PDO $pdo, string $name, string $email, string $phone): int {
         $st = $pdo->prepare("SELECT id FROM clients WHERE (email IS NULL OR email = '') AND name = ? AND phone = ? LIMIT 1");
         $st->execute([$name, $phone]);
     }
-    if ($id = $st->fetchColumn()) return (int)$id;
+    if ($id = $st->fetchColumn()) {
+        // existujúcej klientke len doplníme, čo jej chýba (telefón, meno); nič neprepisujeme
+        if ($phone !== '') $pdo->prepare("UPDATE clients SET phone = ? WHERE id = ? AND (phone IS NULL OR phone = '')")->execute([$phone, $id]);
+        return (int)$id;
+    }
+    if ($email !== '') {
+        // klientka z importu bez e-mailu: nájdeme ju podľa telefónu (alebo mena, ak nemá telefón) a doplníme e-mail namiesto duplicity
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+        $st = $pdo->query("SELECT id, name, phone FROM clients WHERE email IS NULL OR email = ''");
+        foreach ($st->fetchAll() as $c) {
+            $cd = preg_replace('/\D/', '', (string)$c['phone']) ?? '';
+            $same = $digits !== '' && $cd !== '' ? substr($cd, -9) === substr($digits, -9)
+                : ($cd === '' && mb_strtolower((string)$c['name']) === mb_strtolower($name));
+            if ($same) {
+                $pdo->prepare("UPDATE clients SET email = ?, phone = IF(phone IS NULL OR phone = '', ?, phone) WHERE id = ?")->execute([$email, $phone, $c['id']]);
+                return (int)$c['id'];
+            }
+        }
+    }
     $pdo->prepare('INSERT INTO clients (name, email, phone, created_at) VALUES (?,?,?,NOW())')->execute([$name, $email ?: null, $phone]);
     return (int)$pdo->lastInsertId();
 }
