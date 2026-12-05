@@ -128,6 +128,15 @@ function db_migrate(PDO $pdo): void {
             SELECT MAX(name), MIN(email), MAX(phone), MIN(created_at) FROM reservations WHERE email <> '' GROUP BY LOWER(email)");
         $pdo->exec("UPDATE reservations r JOIN clients c ON c.email = r.email SET r.client_id = c.id WHERE r.email <> ''");
     }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS sms_log (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        to_phone VARCHAR(20) NOT NULL,
+        kind VARCHAR(10) NOT NULL,
+        body VARCHAR(480) NOT NULL,
+        ok TINYINT(1) NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY by_phone (to_phone, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     if (!$pdo->query("SHOW COLUMNS FROM reservations LIKE 'offered_at'")->fetch()) {
         $pdo->exec("ALTER TABLE reservations ADD COLUMN offered_at DATETIME NULL");   // náhradníkovi sme ponúkli uvoľnené miesto
     }

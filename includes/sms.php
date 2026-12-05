@@ -67,7 +67,42 @@ function sms_send(string $to, string $text): array {
 function sms_to_client(string $phone, string $text): bool {
     if (!sms_enabled()) return false;
     $to = sms_normalize_phone($phone);
-    return $to !== null && sms_send($to, $text)[0];
+    if ($to === null) return false;
+    $ok = sms_send($to, $text)[0];
+    sms_log($to, $text, $ok, 'auto');
+    return $ok;
+}
+
+/** Zapíše odoslanú SMS do histórie (zobrazuje sa na karte klientky). Chyba zápisu nič nerozbije. */
+function sms_log(string $to, string $text, bool $ok, string $kind): void {
+    try {
+        if ($pdo = db()) $pdo->prepare('INSERT INTO sms_log (to_phone, kind, body, ok, created_at) VALUES (?,?,?,?,NOW())')
+            ->execute([$to, $kind, mb_substr($text, 0, 480), $ok ? 1 : 0]);
+    } catch (Throwable) {}
+}
+
+/** Počet SMS, na ktoré sa text rozdelí (s diakritikou 70 / 67 znakov, bez nej 160 / 153). */
+function sms_parts(string $text): int {
+    $len = mb_strlen($text);
+    if ($len === 0) return 0;
+    $uni = preg_match('/[^ -~]/', $text) === 1;
+    return $len <= ($uni ? 70 : 160) ? 1 : (int)ceil($len / ($uni ? 67 : 153));
+}
+
+/**
+ * Ručne napísaná SMS klientke.
+ * @return array{0:bool,1:string} [úspech, číslo (pri úspechu) alebo dôvod chyby]
+ */
+function sms_manual(string $phone, string $text): array {
+    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    if ($text === '') return [false, 'Napíšte text správy.'];
+    if (!sms_configured()) return [false, 'SMS brána nie je nastavená.'];
+    if (!sms_enabled()) return [false, 'SMS sú vypnuté, zapnete ich v časti SMS správy.'];
+    $to = sms_normalize_phone($phone);
+    if ($to === null) return [false, 'Telefónne číslo klientky sa nedá prečítať.'];
+    [$ok, $msg] = sms_send($to, mb_substr($text, 0, 300));
+    sms_log($to, $text, $ok, 'manual');
+    return [$ok, $ok ? $to : $msg];
 }
 
 /** Krátky popis termínu do SMS: „Reformer 8.12. 9:00“. */

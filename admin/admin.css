@@ -264,3 +264,12 @@ details[open] > summary.plus::before { content: "−"; }
   .ptbl td:first-child { grid-column: 1 / -1; }
   .ptbl td input { width: 100%; }
 }
+
+/* SMS: tlačidlá a okno na písanie správy */
+.cact { display: flex; flex-wrap: wrap; gap: .6rem; margin-left: auto; }
+.smsdlg { max-width: 520px; width: calc(100% - 2rem); border: 0; padding: 1.5rem; }
+.smsdlg::backdrop { background: rgba(20, 40, 36, .45); }
+.smsdlg textarea { width: 100%; }
+.sms-count { color: var(--muted); }
+.sms-name { font-weight: 500; color: var(--t700); }
+@media (max-width: 720px) { .cact { margin-left: 0; width: 100%; } .cact .btn { flex: 1 1 auto; } }

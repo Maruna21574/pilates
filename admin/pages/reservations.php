@@ -43,6 +43,36 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $sms = $r && sms_to_client((string)$r['phone'], sms_text('confirm', $r));
             flash('Náhradník má potvrdené miesto.' . ($sent || $sms ? ' Potvrdenie sme poslali' . ($sent ? ' e-mailom' : '') . ($sent && $sms ? ' a' : '') . ($sms ? ' SMS' : '') . '.' : ' Nepodarilo sa odoslať e-mail ani SMS (alebo chýbajú kontakty), dajte klientke vedieť telefonicky.'));
         }
+    } elseif (isset($_POST['sms'])) {
+        // ručná SMS jednej klientke
+        $q = $pdo->prepare('SELECT name, phone FROM reservations WHERE id = ?');
+        $q->execute([$id]);
+        if (!($r = $q->fetch())) flash('Rezervácia sa nenašla.', 'err');
+        else {
+            [$ok, $m] = sms_manual((string)$r['phone'], (string)($_POST['text'] ?? ''));
+            $ok ? flash('SMS odišla: ' . $r['name'] . ' (' . $m . ').') : flash('SMS sa nepodarilo odoslať: ' . $m, 'err');
+        }
+    } elseif (isset($_POST['sms_session'])) {
+        // ručná SMS všetkým z jednej lekcie: prihláseným, náhradníkom alebo obom
+        [$class, $date, $time] = array_pad(explode('|', (string)($_POST['slot'] ?? ''), 3), 3, '');
+        $who = (string)($_POST['who'] ?? 'booked');
+        $statuses = ['booked' => "'on_site','paid'", 'wait' => "'waitlist'", 'all' => "'on_site','paid','waitlist'"][$who] ?? "'on_site','paid'";
+        $text = (string)($_POST['text'] ?? '');
+        if (!sms_enabled()) flash('SMS sú vypnuté alebo nenastavené (časť SMS správy).', 'err');
+        elseif (trim($text) === '') flash('Napíšte text správy.', 'err');
+        else {
+            $q = $pdo->prepare("SELECT phone FROM reservations WHERE class_id = ? AND session_date = ? AND session_time = ? AND status IN ($statuses)");
+            $q->execute([$class, $date, $time]);
+            $sent = $failed = $noPhone = 0; $seen = [];
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $phone) {
+                $to = sms_normalize_phone((string)$phone);
+                if ($to === null) { $noPhone++; continue; }
+                if (isset($seen[$to])) continue;
+                $seen[$to] = true;
+                sms_manual($to, $text)[0] ? $sent++ : $failed++;
+            }
+            flash("SMS odišla: $sent." . ($failed ? " Nepodarilo sa: $failed." : '') . ($noPhone ? " Bez čísla: $noPhone (dajte vedieť telefonicky)." : ''), $failed || $noPhone ? 'warn' : 'ok');
+        }
     } elseif (isset($_POST['attend'])) {
         $pdo->prepare("UPDATE reservations SET attended = 1 - attended WHERE id = ? AND status IN ('on_site','paid')")->execute([$id]);
     } elseif (isset($_POST['pay'])) {
@@ -115,6 +145,7 @@ foreach (upcoming_sessions(28) as $s) {
     $slots[$s['class'] . '|' . $s['date'] . '|' . $s['time']] = days_sk()[(int)$d->format('N')] . ' ' . $d->format('j. n.') . ' ' . $s['time'] . ' – ' . $classes[$s['class']]['name'];
 }
 $days = days_sk();
+$smsOn = sms_enabled();
 ?>
 <section class="card">
   <div class="tabs">
@@ -156,7 +187,13 @@ $days = days_sk();
   <header class="sess-h">
     <div><b><?= e($time) ?></b> <span class="sess-name" style="--c:<?= e($classes[$cid]['color'] ?? '#5a8a84') ?>"><?= e($classes[$cid]['name'] ?? $cid) ?></span>
       <small><?= e($days[(int)date('N', $ts)]) ?> <?= e(date('j. n. Y', $ts)) ?></small></div>
-    <div><span class="tag wood"><?= $active ?> / <?= $cap ?> miest</span><?php if ($came): ?> <span class="tag">prišlo <?= $came ?></span><?php endif; ?></div>
+    <div><span class="tag wood"><?= $active ?> / <?= $cap ?> miest</span><?php if ($came): ?> <span class="tag">prišlo <?= $came ?></span><?php endif; ?>
+      <?php if ($smsOn && $show !== 'past'):
+        $waitN = count(array_filter($list, fn($r) => $r['status'] === 'waitlist')); ?>
+        <button type="button" class="btn sm ghost" data-sms-session data-slot="<?= e($cid . '|' . $date . '|' . $time) ?>" data-booked="<?= $active ?>" data-wait="<?= $waitN ?>"
+          data-sms-name="<?= e(($classes[$cid]['name'] ?? $cid) . ' ' . date('j.n.', $ts) . ' ' . ltrim($time, '0')) ?>"
+          data-sms-text="<?= e('Organic Pilates: ' . ($classes[$cid]['name'] ?? $cid) . ' ' . date('j.n.', $ts) . ' ' . ltrim($time, '0') . ' – ') ?>">✉ SMS lekcii</button>
+      <?php endif; ?></div>
   </header>
   <div class="rlist">
   <?php foreach ($list as $r):
@@ -192,6 +229,10 @@ $days = days_sk();
           <button class="btn sm ghost" name="unpay" value="1" data-confirm="Zrušiť označenie platby? Ak bola z permanentky, kredit sa vráti." title="Zrušiť platbu">↺</button>
         <?php endif; ?>
         <?php if ($state === 'waitlist'): ?><button class="btn sm primary" name="confirm" value="1">Potvrdiť miesto</button><?php endif; ?>
+        <?php if ($smsOn && in_array($state, ['on_site', 'paid', 'waitlist'], true) && sms_normalize_phone((string)$r['phone'])): ?>
+          <button type="button" class="btn sm ghost" data-sms data-sms-id="<?= (int)$r['id'] ?>" data-sms-name="<?= e($r['name']) ?>"
+            data-sms-text="<?= e('Organic Pilates: ' . sms_when($r) . ' – ') ?>" title="Poslať SMS">✉ SMS</button>
+        <?php endif; ?>
         <?php if (in_array($state, ['on_site', 'waitlist', 'paid', 'pending'], true)): ?>
           <button class="btn sm ghost danger" name="cancel" value="1" data-confirm="Zrušiť túto rezerváciu?" title="Zrušiť rezerváciu">Zrušiť</button>
         <?php endif; ?>
@@ -201,4 +242,9 @@ $days = days_sk();
   </div>
 </section>
 <?php endforeach; ?>
+<?php if ($smsOn):
+    admin_sms_dialog('smsOne', $self, 'sms', 'SMS pre', '<input type="hidden" name="id" value="">');
+    admin_sms_dialog('smsSession', $self, 'sms_session', 'SMS lekcii', '<input type="hidden" name="slot" value="">
+      <div class="fld"><label><span>Komu</span><select name="who"><option value="booked" data-label="Prihláseným">Prihláseným</option><option value="wait" data-label="Náhradníkom">Náhradníkom</option><option value="all" data-label="Všetkým">Všetkým</option></select></label></div>');
+endif; ?>
 <?php admin_foot();

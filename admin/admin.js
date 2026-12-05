@@ -17,11 +17,37 @@
       [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.label) td.dataset.label = heads[i]; });
     });
   });
+  /* počítadlo znakov a SMS pri textovom poli s data-count */
+  document.addEventListener("input", e => {
+    const t = e.target.closest("textarea[data-count]"); if (!t) return;
+    const n = t.value.length, uni = /[^\x20-\x7E]/.test(t.value);
+    const parts = n === 0 ? 0 : n <= (uni ? 70 : 160) ? 1 : Math.ceil(n / (uni ? 67 : 153));
+    const out = t.closest(".fld")?.querySelector(".sms-count");
+    if (out) out.textContent = n + " znakov · " + parts + (parts === 1 ? " SMS" : parts >= 2 && parts <= 4 ? " SMS" : " SMS");
+  });
+
   /* okná (dialog) a automatické odoslanie výberu: inline onclick/onchange blokuje bezpečnostná hlavička (CSP), preto data-atribúty */
   document.addEventListener("click", e => {
     const o = e.target.closest("[data-dialog-open]");
     if (o) { document.getElementById(o.dataset.dialogOpen)?.showModal(); return; }
     if (e.target.closest("[data-dialog-close]")) e.target.closest("dialog")?.close();
+    /* SMS: tlačidlo s data-sms (jedna klientka) alebo data-sms-session (celá lekcia) otvorí okno a predvyplní text */
+    const s = e.target.closest("[data-sms], [data-sms-session]");
+    if (s) {
+      const d = document.getElementById(s.hasAttribute("data-sms-session") ? "smsSession" : "smsOne");
+      if (!d) return;
+      const set = (n, v) => { const el = d.querySelector('[name="' + n + '"]'); if (el) el.value = v; };
+      d.querySelector(".sms-name").textContent = s.dataset.smsName || "";
+      set("id", s.dataset.smsId || ""); set("slot", s.dataset.slot || "");
+      d.querySelectorAll('select[name="who"] option').forEach(o => {
+        const n = o.value === "booked" ? s.dataset.booked : o.value === "wait" ? s.dataset.wait : (+s.dataset.booked || 0) + (+s.dataset.wait || 0);
+        o.textContent = o.dataset.label + " (" + (n || 0) + ")";
+      });
+      const t = d.querySelector("textarea"); t.value = s.dataset.smsText || "";
+      t.dispatchEvent(new Event("input"));
+      d.showModal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+      return;
+    }
   });
   document.addEventListener("change", e => { if (e.target.matches("[data-autosubmit]")) e.target.form?.submit(); });
   /* zobrazí skrytú časť formulára, keď má výber určitú hodnotu: <select data-reveal="id" data-reveal-value="custom"> */

@@ -97,6 +97,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             flash('Permanentka je upravená.');
         }
+    } elseif (isset($_POST['sms'])) {
+        [$ok, $m] = sms_manual((string)$client['phone'], (string)($_POST['text'] ?? ''));
+        $ok ? flash('SMS odišla na ' . $m . '.') : flash('SMS sa nepodarilo odoslať: ' . $m, 'err');
     } elseif (isset($_POST['walkin'])) {
         // klientka prišla (aj bez rezervácie): zapíše sa na vybranú lekciu a rovno sa zaplatí / odpočíta z permanentky
         [$class, $date, $time] = array_pad(explode('|', (string)($_POST['slot'] ?? ''), 3), 3, '');
@@ -177,7 +180,12 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
     <h2><?= e($client['name']) ?></h2>
     <p><?= e(implode(' · ', array_filter([$client['phone'], (string)$client['email']]))) ?: 'Bez kontaktu' ?><?= $client['note'] !== '' ? ' · ' . e($client['note']) : '' ?></p>
   </div>
-  <button type="button" class="btn primary" data-dialog-open="addPass">+ Pridať permanentku</button>
+  <div class="cact">
+    <?php if (sms_enabled() && sms_normalize_phone((string)$client['phone'])): ?>
+      <button type="button" class="btn" data-sms data-sms-name="<?= e($client['name']) ?>" data-sms-text="Organic Pilates: ">✉ Poslať SMS</button>
+    <?php endif; ?>
+    <button type="button" class="btn primary" data-dialog-open="addPass">+ Pridať permanentku</button>
+  </div>
 </section>
 
 <div class="kpis">
@@ -315,6 +323,33 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
     </form>
   </details>
 </section>
+
+<?php
+$smsHist = [];
+if ($to = sms_normalize_phone((string)$client['phone'])) {
+    $q = $pdo->prepare('SELECT * FROM sms_log WHERE to_phone = ? ORDER BY id DESC LIMIT 20');
+    $q->execute([$to]);
+    $smsHist = $q->fetchAll();
+}
+if ($smsHist): ?>
+<section class="card">
+  <details>
+    <summary class="sum-h plus">Odoslané SMS <span class="tag"><?= count($smsHist) ?></span></summary>
+    <table class="tbl" style="margin-top:1rem">
+      <thead><tr><th>Kedy</th><th>Správa</th><th>Stav</th></tr></thead>
+      <tbody>
+      <?php foreach ($smsHist as $m): ?>
+        <tr><td><?= e(date('j. n. Y H:i', strtotime($m['created_at']))) ?></td>
+          <td><?= e($m['body']) ?><br><small><?= $m['kind'] === 'manual' ? 'napísané ručne' : 'automatická' ?></small></td>
+          <td><?= $m['ok'] ? '<span class="tag ok">odišla</span>' : '<span class="tag warn">zlyhala</span>' ?></td></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </details>
+</section>
+<?php endif; ?>
+
+<?php if (sms_enabled()) admin_sms_dialog('smsOne', $self, 'sms', 'SMS pre', ''); ?>
 
 <dialog id="addPass" class="card" style="max-width:520px;width:calc(100% - 2rem);border:0;padding:1.5rem">
   <form method="post" action="<?= e($self) ?>">

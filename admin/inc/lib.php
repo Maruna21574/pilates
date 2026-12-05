@@ -199,7 +199,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <title><?= e($title) ?> | Admin – <?= e($site['name']) ?></title>
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="stylesheet" href="../assets/css/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=8">
+  <link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body class="admin">
 <div class="shell">
@@ -232,7 +232,7 @@ function admin_foot(): void { ?>
     </main>
   </div>
 </div>
-<script src="admin.js?v=4" defer data-csrf="<?= e(csrf_token()) ?>"></script>
+<script src="admin.js?v=5" defer data-csrf="<?= e(csrf_token()) ?>"></script>
 </body>
 </html>
 <?php }
@@ -251,6 +251,29 @@ function f_area(string $name, string $label, string $value = '', array $o = []):
     ?><div class="fld<?= !empty($o['class']) ? ' ' . e($o['class']) : '' ?>"><label><span><?= e($label) ?></span>
       <textarea name="<?= e($name) ?>" rows="<?= $rows ?>" maxlength="<?= $max ?>"><?= e($value) ?></textarea></label>
       <?php if ($hint): ?><small><?= e($hint) ?></small><?php endif; ?></div>
+<?php }
+
+/**
+ * Okno na napísanie SMS. Otvára sa tlačidlom s data-sms (jedna klientka) alebo data-sms-session (celá lekcia),
+ * obsluhuje ho admin.js. $submit = názov tlačidla, podľa ktorého stránka pozná akciu.
+ * @param string $extra HTML s doplnkovými skrytými poľami alebo výberom
+ */
+function admin_sms_dialog(string $id, string $action, string $submit, string $title, string $extra = ''): void { ?>
+<dialog id="<?= e($id) ?>" class="card smsdlg">
+  <form method="post" action="<?= e($action) ?>">
+    <?= csrf_field() ?>
+    <h2 style="margin-top:0"><?= e($title) ?> <span class="sms-name"></span></h2>
+    <?= $extra ?>
+    <div class="fld"><label><span>Text SMS</span>
+      <textarea name="text" rows="4" maxlength="300" required data-count></textarea></label>
+      <small class="sms-count"></small></div>
+    <p class="note" style="margin:.2rem 0 1rem">Jedna SMS stojí asi 4 centy. S diakritikou sa zmestí 70 znakov, dlhšia správa sa účtuje po častiach.</p>
+    <div class="actions">
+      <button class="btn primary" type="submit" name="<?= e($submit) ?>" value="1">Poslať SMS</button>
+      <button class="btn ghost" type="button" data-dialog-close>Zavrieť</button>
+    </div>
+  </form>
+</dialog>
 <?php }
 
 /** @param array<string,string> $options hodnota => popis */
