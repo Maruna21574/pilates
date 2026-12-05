@@ -8,6 +8,28 @@
   const side = $('#side'), mb = $('#menuBtn');
   mb?.addEventListener('click', () => { const o = side.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
 
+  /* tabuľky na mobile: hlavičky sa skryjú, preto sa každej bunke doplní popisok z hlavičky stĺpca (CSS ho zobrazí len na úzkych displejoch) */
+  $$(".tbl").forEach(t => {
+    const heads = $$("thead th", t).map(th => th.textContent.trim());
+    if (!heads.length) return;
+    $$("tbody tr", t).forEach(tr => {
+      if (tr.children.length < heads.length) return;           // riadky s colspan (nadpisy skupín) sa neoznačujú
+      [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.label) td.dataset.label = heads[i]; });
+    });
+  });
+  /* okná (dialog) a automatické odoslanie výberu: inline onclick/onchange blokuje bezpečnostná hlavička (CSP), preto data-atribúty */
+  document.addEventListener("click", e => {
+    const o = e.target.closest("[data-dialog-open]");
+    if (o) { document.getElementById(o.dataset.dialogOpen)?.showModal(); return; }
+    if (e.target.closest("[data-dialog-close]")) e.target.closest("dialog")?.close();
+  });
+  document.addEventListener("change", e => { if (e.target.matches("[data-autosubmit]")) e.target.form?.submit(); });
+  /* zobrazí skrytú časť formulára, keď má výber určitú hodnotu: <select data-reveal="id" data-reveal-value="custom"> */
+  $$("select[data-reveal]").forEach(sel => {
+    const box = document.getElementById(sel.dataset.reveal);
+    const sync = () => { if (box) box.hidden = sel.value !== sel.dataset.revealValue; };
+    sel.addEventListener("change", sync); sync();
+  });
   /* potvrdenie nebezpečných akcií */
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-confirm]');

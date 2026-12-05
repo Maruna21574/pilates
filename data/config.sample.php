@@ -11,7 +11,8 @@ return [
         'pass' => '',
     ],
     'stripe' => [
-        'secret_key'     => '',   // sk_test_… (skúšobný režim) alebo sk_live_… (ostrý)
+        'enabled'        => false,  // online platba kartou; štúdio ju teraz nepoužíva (platbu odklikáva v admine). Zapnete: true
+        'secret_key'    => '',   // sk_test_… (skúšobný režim) alebo sk_live_… (ostrý)
         'publishable_key'=> '',   // pk_test_… / pk_live_… (verejný kľúč, zobrazí sa v prehliadači)
         'webhook_secret' => '',   // whsec_… z Stripe → Developers → Webhooks
     ],

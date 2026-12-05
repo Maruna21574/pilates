@@ -121,6 +121,8 @@ function content_apply(array $d, array $o): array {
             $base = $d['classes'][$id] ?? ['short' => '', 'icon' => 'mat', 'video' => null, 'pos' => '', 'price' => '', 'blurb' => '', 'equipment' => '', 'for' => [], 'images' => []];
             $row = $base;
             foreach (['name', 'short', 'blurb', 'tag', 'lead', 'text', 'equipment', 'pos', 'price'] as $k) if (array_key_exists($k, $c)) $row[$k] = c_str($c[$k]);
+            // kapacita sa návštevníkom nezobrazuje: dodatok „· max. 4“ zo štítku sa vyhodí (aj z už uložených textov)
+            $row['tag'] = trim(preg_replace('/\s*[·•,-]?\s*max\.?\s*\d+\s*(osôb|osoby|cvičiacich)?/iu', '', (string)($row['tag'] ?? '')) ?? '');
             $row['capacity'] = max(1, (int)($c['capacity'] ?? $base['capacity'] ?? 1));
             $row['duration'] = max(5, (int)($c['duration'] ?? $base['duration'] ?? 55));
             $row['color']    = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($c['color'] ?? '')) ? (string)$c['color'] : ($base['color'] ?? '#4a7c77');

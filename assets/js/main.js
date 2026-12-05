@@ -397,14 +397,18 @@
     for (let i = 0; i < daysAhead; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
       const wd = d.getDay() === 0 ? 7 : d.getDay();
-      OP.schedule.filter(s => s.day === wd).forEach(s => {
+      const cancelled = new Set(OP.cancelled || []);
+      /* pravidelný rozvrh + jednorazové lekcie navyše, bez zrušených termínov */
+      [...OP.schedule.filter(s => s.day === wd), ...(OP.extra || []).filter(x => x.date === iso(d))].forEach(s => {
         const [hh, mm] = s.time.split(':').map(Number);
         const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm);
         if (start < now) return;
         const c = classes[s.class]; if (!c) return;
         const key = `${iso(d)}|${s.time}|${s.class}`;
-        const taken = Math.min(c.capacity, +(OP.taken || {})[key] || 0);
-        out.push({ key, date: iso(d), d, time: s.time, cls: c, taken });
+        if (cancelled.has(key) || out.some(x => x.key === key)) return;
+        const cap = +(OP.caps || {})[key] || c.capacity;      // kapacitu návštevník nevidí, len či je lekcia plná
+        const taken = Math.min(cap, +(OP.taken || {})[key] || 0);
+        out.push({ key, date: iso(d), d, time: s.time, cls: c, taken, full: taken >= cap });
       });
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
@@ -413,12 +417,11 @@
 
   /* Hero: najbližšie voľné termíny */
   $$('[data-next]').forEach(nextBox => {
-    const free = sessions.filter(s => s.taken < s.cls.capacity).slice(0, 3);
+    const free = sessions.filter(s => !s.full).slice(0, 3);
     nextBox.innerHTML = free.map(s => {
-      const left = s.cls.capacity - s.taken;
       return `<a class="next-item" href="rezervacia.php?date=${s.date}&class=${s.cls.id}">
         <span class="when"><b>${DAYS[s.d.getDay()]} ${s.d.getDate()}.${s.d.getMonth() + 1}.</b> ${s.time}</span>
-        <span>${s.cls.name}</span><span class="left">${s.cls.capacity === 1 ? 'individuálne' : left === 1 ? 'posledné miesto' : left + ' voľné'}</span></a>`;
+        <span>${s.cls.name}</span><span class="left">${s.cls.capacity === 1 ? 'individuálne' : 'voľné'}</span></a>`;
     }).join('') || '<p style="margin:0">Aktuálne nie sú vypísané termíny.</p>';
   });
 
@@ -474,12 +477,11 @@
     const renderSessions = () => {
       const list = sessions.filter(s => s.date === state.date && (state.cls === 'all' || s.cls.id === state.cls));
       sEl.innerHTML = list.length ? list.map((s, i) => {
-        const full = s.taken >= s.cls.capacity, left = s.cls.capacity - s.taken;
-        const dots = s.cls.capacity <= 12 ? `<div class="spots" aria-hidden="true">${Array.from({ length: s.cls.capacity }, (_, k) => `<span class="${k < s.taken ? 'taken' : ''}"></span>`).join('')}</div>` : '';
+        const full = s.full;      // počet voľných miest sa nezobrazuje, len voľné / obsadené
         return `<div class="session ${full ? 'full' : ''}" style="--c:${s.cls.color};animation-delay:${i * 60}ms">
           <div class="time">${s.time}</div>
-          <div class="info"><b><i></i>${s.cls.name}</b><small>${s.cls.duration} min · ${full ? 'obsadené' : s.cls.capacity === 1 ? 'individuálny tréning' : left === 1 ? 'posledné miesto' : left + ' voľných z ' + s.cls.capacity}</small>${s.cls.capacity > 1 ? dots : ''}</div>
-          <button class="btn btn-sm ${full ? 'btn-ghost-dark' : 'btn-primary'}" data-key="${s.key}">${full ? 'Čakacia listina' : 'Rezervovať'}</button></div>`;
+          <div class="info"><b><i></i>${s.cls.name}</b><small>${s.cls.duration} min · ${full ? 'obsadené, môžete sa prihlásiť ako náhradník' : s.cls.capacity === 1 ? 'individuálny tréning' : 'voľné miesta'}</small></div>
+          <button class="btn btn-sm ${full ? 'btn-ghost-dark' : 'btn-primary'}" data-key="${s.key}">${full ? 'Náhradník' : 'Rezervovať'}</button></div>`;
       }).join('') : '<p class="empty">V tento deň nie sú vypísané žiadne lekcie so zvoleným filtrom.</p>';
     };
     renderFilters(); renderDays(); renderSessions();
@@ -504,14 +506,14 @@
       $('#bm-dot').style.background = s.cls.color;
       $('#bm-s-date').textContent = `${dayName[0].toUpperCase()}${dayName.slice(1)} ${s.d.getDate()}. ${s.d.getMonth() + 1}. ${s.d.getFullYear()}`;
       $('#bm-s-time').textContent = `${s.time} – ${hhmm(end)}`;
-      $('#bm-s-wait').hidden = s.taken < s.cls.capacity;          // plná lekcia = čakacia listina
+      $('#bm-s-wait').hidden = !s.full;                           // plná lekcia = náhradník
       form.dataset.summary = `${s.cls.name}, ${dayName} ${s.d.getDate()}. ${s.d.getMonth() + 1}. o ${s.time}`;
       $('#bm-title').textContent = 'Rezervácia lekcie';
       $('#bm-sub').textContent = 'Skontrolujte údaje a vyplňte kontakt';
       $('#bm-err').hidden = true;
       form.reset(); form.dataset.key = s.key;
       const payBox = $('#bm-pay', form);
-      payBox.hidden = s.taken >= s.cls.capacity || !OP.payOnline || !s.cls.price;   // online platba len pri voľnom mieste a vyplnenej cene
+      payBox.hidden = s.full || !OP.payOnline || !s.cls.price;   // online platba len pri voľnom mieste a vyplnenej cene
       $('#bm-price', form).textContent = s.cls.price || ''; msg.hidden = true; form.hidden = false; dlg.showModal();
     });
     /* Online platba: Stripe Embedded Checkout priamo v okne. Zavretie okna pred zaplatením uvoľní podržané miesto. */
@@ -576,9 +578,9 @@
           return;
         }
         const wl = j.status === 'waitlist';
-        showDone('Ďakujeme!', wl ? 'Zapísali sme vás na čakaciu listinu' : j.status === 'request' ? 'Vašu žiadosť sme prijali' : 'Rezervácia je uložená',
-          wl ? 'Ste na čakacej listine' : j.status === 'request' ? 'Žiadosť sme prijali' : 'Rezerváciu sme prijali',
-          (j.status === 'on_site' ? 'Lekciu zaplatíte na mieste. ' : '') + 'Potvrdenie sme poslali na váš e-mail.');
+        showDone('Ďakujeme!', wl ? 'Zapísali sme vás ako náhradníka' : j.status === 'request' ? 'Vašu žiadosť sme prijali' : 'Rezervácia je uložená',
+          wl ? 'Ste zapísaná ako náhradník' : j.status === 'request' ? 'Žiadosť sme prijali' : 'Rezerváciu sme prijali',
+          (wl ? 'Ak sa miesto uvoľní, ozveme sa vám. ' : j.status === 'on_site' ? 'Lekciu zaplatíte na mieste v štúdiu. ' : '') + 'Potvrdenie sme poslali na váš e-mail.');
       } catch (ex) {
         err.textContent = ex.message && ex.message !== 'Failed to fetch' ? ex.message : 'Rezerváciu sa nepodarilo odoslať. Skúste to prosím neskôr alebo nám zavolajte.';
         err.hidden = false;

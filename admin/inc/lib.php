@@ -157,7 +157,12 @@ function slugify(string $s): string {
 
 const ADMIN_NAV = [
     ['Prehľad', [['home', 'Prehľad', 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z']]],
-    ['Rezervácie', [['reservations', 'Rezervácie a platby', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 15l2 2 4-4']]],
+    ['Rezervácie', [
+        ['reservations', 'Rezervácie a platby', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 15l2 2 4-4'],
+        ['sessions',     'Termíny lekcií',      'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'],
+        ['passtypes',    'Permanentky a ceny',  'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
+        ['clients',      'Klienti a permanentky','M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M17 14a6 6 0 0 1 4 6'],
+    ]],
     ['Obsah webu', [
         ['classes',    'Cvičenia',             'M4 7h16M4 12h16M4 17h10'],
         ['individual', 'Individuálne lekcie',  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
@@ -176,7 +181,8 @@ const ADMIN_NAV = [
         ['announce', 'Oznam hore',         'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6'],
         ['site',     'Kontakt a údaje',    'M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z'],
         ['settings', 'Poukážky a rezervácie', 'M3 8h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 8l2-4h14l2 4M12 8v11'],
-        ['password', 'Heslo',              'M6 11V8a6 6 0 0 1 12 0v3M5 11h14v9H5z'],
+        ['sms',      'SMS správy',         'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1zM8 10h8M8 13h5'],
+        ['password', 'Heslo',             'M6 11V8a6 6 0 0 1 12 0v3M5 11h14v9H5z'],
         ['backups',  'Zálohy',             'M4 7c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 7v5c0 1.700 3.600 3 8 3s8-1.300 8-3V7M4 12v5c0 1.700 3.600 3 8 3s8-1.300 8-3v-5'],
     ]],
 ];
@@ -193,7 +199,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <title><?= e($title) ?> | Admin – <?= e($site['name']) ?></title>
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="stylesheet" href="../assets/css/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body class="admin">
 <div class="shell">
@@ -216,6 +222,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
     <header class="top">
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="side"><span></span><span></span></button>
       <div><h1><?= e($title) ?></h1><?php if ($sub): ?><p><?= e($sub) ?></p><?php endif; ?></div>
+      <?php if ($active !== 'clients'): ?><form class="qsearch" method="get" action="index.php" role="search"><input type="hidden" name="p" value="clients"><input type="search" name="q" placeholder="Nájsť klientku…" aria-label="Nájsť klientku" autocomplete="off" maxlength="60"></form><?php endif; ?>
     </header>
     <main class="content">
       <?php foreach ($flashes as [$type, $msg]): ?><div class="flash <?= e($type) ?>" role="status"><?= e($msg) ?></div><?php endforeach; ?>
@@ -225,7 +232,7 @@ function admin_foot(): void { ?>
     </main>
   </div>
 </div>
-<script src="admin.js?v=1" defer data-csrf="<?= e(csrf_token()) ?>"></script>
+<script src="admin.js?v=4" defer data-csrf="<?= e(csrf_token()) ?>"></script>
 </body>
 </html>
 <?php }

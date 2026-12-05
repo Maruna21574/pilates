@@ -20,8 +20,64 @@ $checks[] = [$placeholderTeam === 0 ? 'ok' : 'warn', $placeholderTeam === 0 ? 'T
 $checks[] = ['warn', 'Stránka Ochrana osobných údajov obsahuje polia označené [doplniť] (obchodné meno, IČO, doby uchovávania). Upravte súbor ochrana-udajov.php.', null];
 if ($announcement) $checks[] = ['ok', 'Oznam hore je zapnutý: „' . mb_substr($announcement['text'], 0, 80) . '“', admin_url('announce')];
 
+// dnešný prehľad z databázy rezervácií a permanentiek
+require_once __DIR__ . '/../../includes/booking.php';
+$pdo = db();
+$today = [];
+$expiring = [];
+if ($pdo) {
+    $cnt = [];
+    foreach ($pdo->query("SELECT class_id, session_time, status, COUNT(*) n, SUM(attended) a, SUM(paid_at IS NOT NULL OR status = 'paid') p FROM reservations
+        WHERE session_date = CURDATE() AND status IN ('on_site','paid','waitlist') GROUP BY class_id, session_time, status")->fetchAll() as $c) {
+        $k = $c['class_id'] . '|' . $c['session_time'];
+        if ($c['status'] === 'waitlist') $cnt[$k]['wait'] = (int)$c['n'];
+        else { $cnt[$k]['res'] = ($cnt[$k]['res'] ?? 0) + (int)$c['n']; $cnt[$k]['came'] = ($cnt[$k]['came'] ?? 0) + (int)$c['a']; $cnt[$k]['paid'] = ($cnt[$k]['paid'] ?? 0) + (int)$c['p']; }
+    }
+    foreach (upcoming_sessions(1) as $s) {
+        if ($s['date'] !== date('Y-m-d') || $s['cancelled']) continue;
+        $today[] = $s + ['c' => $cnt[$s['class'] . '|' . $s['time']] ?? []];
+    }
+    $expiring = $pdo->query("SELECT p.client_id, c.name, p.name pname, p.kind, p.balance_cents, p.entries_left, p.valid_until FROM passes p JOIN clients c ON c.id = p.client_id
+        WHERE p.valid_until BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY) AND (p.balance_cents > 0 OR p.entries_left > 0) ORDER BY p.valid_until, c.name LIMIT 8")->fetchAll();
+}
+
 admin_head('Prehľad', 'home', 'Vitajte v správe webu. Tu upravíte texty, ceny, rozvrh, fotky aj ďalšie veci.');
 ?>
+<?php if ($pdo): ?>
+<section class="card">
+  <h2>Dnes <small style="font-weight:400;color:var(--muted,#5c6b66)"><?= e(days_sk()[(int)date('N')] . ' ' . date('j. n.')) ?></small></h2>
+  <?php if (!$today): ?>
+    <p class="lead">Dnes nie je naplánovaná žiadna lekcia.</p>
+  <?php else: ?>
+  <table class="tbl">
+    <thead><tr><th>Čas</th><th>Lekcia</th><th>Prihlásené</th><th>Prišli</th><th>Zaplatené</th></tr></thead>
+    <tbody>
+    <?php foreach ($today as $t): ?>
+      <tr><td><b><?= e($t['time']) ?></b></td><td><?= e($classes[$t['class']]['name']) ?></td>
+        <td><?= (int)($t['c']['res'] ?? 0) ?><?= !empty($t['c']['wait']) ? ' <span class="tag wood">náhradníci ' . (int)$t['c']['wait'] . '</span>' : '' ?></td>
+        <td><?= (int)($t['c']['came'] ?? 0) ?></td><td><?= (int)($t['c']['paid'] ?? 0) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+  <div class="actions"><a class="btn primary" href="<?= e(admin_url('reservations')) ?>">Otvoriť dnešné rezervácie</a></div>
+</section>
+<?php if ($expiring): ?>
+<section class="card">
+  <h2>Permanentky, ktorým čoskoro končí platnosť</h2>
+  <table class="tbl">
+    <thead><tr><th>Klientka</th><th>Permanentka</th><th>Zostatok</th><th>Platí do</th></tr></thead>
+    <tbody>
+    <?php foreach ($expiring as $x): ?>
+      <tr><td><a href="<?= e(admin_url('client', ['id' => (int)$x['client_id']])) ?>"><b><?= e($x['name']) ?></b></a></td><td><?= e($x['pname']) ?></td>
+        <td><?= $x['kind'] === 'credit' ? e(euro((int)$x['balance_cents'])) : e(plural_entries((int)$x['entries_left'])) ?></td>
+        <td><?= e(date('j. n. Y', strtotime((string)$x['valid_until']))) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+<?php endif; endif; ?>
+
 <div class="stats">
   <div class="stat"><b><?= count($classes) ?></b><span>cvičení</span></div>
   <div class="stat"><b><?= count($schedule) ?></b><span>lekcií týždenne</span></div>

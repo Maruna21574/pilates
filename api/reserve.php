@@ -36,12 +36,9 @@ if (!isset($classes[$class]) || !$d || $d->format('Y-m-d') !== $date || !preg_ma
     out(false, 'Vybraný termín sa nepodarilo overiť. Skúste to prosím znova.', 422);
 }
 $weekday = (int)$d->format('N');
-$exists = false;
-foreach ($schedule as $s) {
-    if ($s['class'] === $class && $s['day'] === $weekday && $s['time'] === $time) { $exists = true; break; }
-}
+$info  = session_info($class, $date, $time);   // v rozvrhu alebo jednorazová lekcia a nie je zrušená
 $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', "$date $time");
-if (!$exists || !$start || $start < new DateTimeImmutable('now')) {
+if (!$info || !$start || $start < new DateTimeImmutable('now')) {
     out(false, 'Tento termín už nie je k dispozícii. Vyberte prosím iný.', 422);
 }
 
@@ -74,7 +71,7 @@ if ($pdo === null) {
 // ---------- s databázou ----------
 $pay   = ($_POST['pay'] ?? '') === 'online' ? 'online' : 'on_site';
 $cents = price_to_cents($classes[$class]['price'] ?? null);   // cena vždy zo servera, nikdy z formulára
-$cap   = (int)$classes[$class]['capacity'];
+$cap   = $info['capacity'];
 $hold  = max(30, min(1440, (int)(booking_config()['hold_minutes'] ?? 30)));
 if ($pay === 'online' && (!stripe_enabled() || $cents === null)) out(false, 'Online platba teraz nie je dostupná. Vyberte prosím platbu na mieste.', 422);
 
@@ -92,10 +89,11 @@ if ((int)$dup->fetchColumn() > 0) out(false, 'Na tento termín už rezerváciu s
 $full     = seats_taken($pdo, $class, $date, $time) >= $cap;
 $status   = $full ? 'waitlist' : ($pay === 'online' ? 'pending' : 'on_site');
 $publicId = bin2hex(random_bytes(16));
-$pdo->prepare('INSERT INTO reservations (public_id, class_id, session_date, session_time, name, email, phone, status, pay_method, amount_cents, expires_at, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())')
+$clientId = client_for($pdo, $name, $email, $phone);
+$pdo->prepare('INSERT INTO reservations (public_id, class_id, session_date, session_time, name, email, phone, status, pay_method, amount_cents, expires_at, client_id, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW())')
     ->execute([$publicId, $class, $date, $time, $name, $email, $phone, $status, $full ? null : $pay, $cents,
-        $status === 'pending' ? date('Y-m-d H:i:s', time() + $hold * 60) : null]);
+        $status === 'pending' ? date('Y-m-d H:i:s', time() + $hold * 60) : null, $clientId]);
 $id = (int)$pdo->lastInsertId();
 $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lock) . ')');
 
@@ -103,7 +101,7 @@ $row = $pdo->query("SELECT * FROM reservations WHERE id = $id")->fetch();
 
 if ($status !== 'pending') {
     reservation_notify($row);   // ak e-mail zlyhá, rezervácia je aj tak uložená a vidno ju v admine
-    out(true, $full ? 'Lekcia je plná, zapísali sme vás na čakaciu listinu.' : 'Rezerváciu sme prijali.', 200, ['status' => $status]);
+    out(true, $full ? 'Lekcia je obsadená, zapísali sme vás ako náhradníka.' : 'Rezerváciu sme prijali.', 200, ['status' => $status]);
 }
 
 // online platba: Stripe Checkout

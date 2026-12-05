@@ -1,6 +1,6 @@
 <?php
 $pageTitle = 'Rezervácia lekcií';
-$pageDesc  = 'Rezervujte si miesto na lekcii pilatesu v Žiline. Vyberte cvičenie, deň a čas a pozrite si počet voľných miest.';
+$pageDesc  = 'Rezervujte si miesto na lekcii pilatesu v Žiline. Vyberte cvičenie, deň a čas a pozrite si voľné termíny.';
 $bodyClass = 'page-booking';
 require __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/includes/booking.php';
@@ -65,7 +65,7 @@ if ($pdo = db()) {
   </div>
   <form>
     <div class="summary" aria-label="Zhrnutie rezervácie">
-      <div class="sum-title"><i id="bm-dot" aria-hidden="true"></i><span id="bm-s-class"></span><span class="sum-wait" id="bm-s-wait" hidden>Čakacia listina</span></div>
+      <div class="sum-title"><i id="bm-dot" aria-hidden="true"></i><span id="bm-s-class"></span><span class="sum-wait" id="bm-s-wait" hidden>Náhradník</span></div>
       <div class="sum-meta">
         <span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><b id="bm-s-date"></b></span>
         <span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b id="bm-s-time"></b></span>

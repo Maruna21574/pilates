@@ -42,7 +42,7 @@ function class_media(array $c, string $alt): void {
       <p style="font-size:1.15rem;font-weight:300"><?= e($c['lead']) ?></p>
       <p><?= e($c['text']) ?></p>
       <div class="facts">
-        <span class="chip"><?= (int)$c['capacity'] === 1 ? 'individuálne, 1 osoba' : 'max. ' . (int)$c['capacity'] . ' osôb' ?></span>
+        <span class="chip"><?= (int)$c['capacity'] === 1 ? 'individuálne' : 'malá skupina' ?></span>
         <span class="chip"><?= (int)$c['duration'] ?> min</span>
         <span class="chip"><?= e($c['equipment']) ?></span>
       </div>

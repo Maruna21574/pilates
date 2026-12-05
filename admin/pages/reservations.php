@@ -3,71 +3,202 @@ defined('ADMIN') or exit;
 require_once __DIR__ . '/../../includes/booking.php';
 
 $pdo = db();
-$labels = ['paid' => 'Zaplatené online', 'on_site' => 'Platba na mieste', 'waitlist' => 'Čakacia listina',
+$labels = ['paid' => 'Zaplatené online', 'on_site' => 'Rezervované', 'waitlist' => 'Náhradník',
     'pending' => 'Čaká na platbu', 'cancelled' => 'Zrušené', 'expired' => 'Platba nedokončená', 'refunded' => 'Vrátené'];
+$payLabels = PAY_VIA;
+
+// zobrazenie: dnes (predvolené) / nadchádzajúce / minulé
+$show = in_array($_GET['show'] ?? '', ['upcoming', 'past'], true) ? (string)$_GET['show'] : 'today';
+$self = admin_url('reservations', $show === 'today' ? [] : ['show' => $show]);
 
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $id = (int)($_POST['id'] ?? 0);
     if (isset($_POST['cancel'])) {
+        $row = $pdo->prepare('SELECT * FROM reservations WHERE id = ?');
+        $row->execute([$id]);
+        $r = $row->fetch();
         $pdo->prepare("UPDATE reservations SET status = 'cancelled' WHERE id = ? AND status IN ('on_site','waitlist','paid','pending')")->execute([$id]);
-        flash('Rezervácia je zrušená a miesto je znova voľné. Ak bola zaplatená online, platbu vráťte v Stripe (Payments → Refund).');
+        $msg = 'Rezervácia je zrušená a miesto je znova voľné.';
+        if ($r && pass_refund_reservation($pdo, $r)) $msg .= ' Kredit alebo vstup sa vrátil na permanentku.';
+        if ($r && in_array($r['status'], ['on_site', 'paid'], true)) {
+            $o = waitlist_offer($pdo, $r['class_id'], $r['session_date'], $r['session_time']);
+            if ($o) {
+                $how = $o['sms'] && $o['mail'] ? 'SMS aj e-mailom' : ($o['sms'] ? 'SMS' : ($o['mail'] ? 'e-mailom' : ''));
+                $msg .= $how ? " Prvému náhradníkovi ({$o['name']}) sme poslali ponuku $how. Keď sa ozve, potvrďte mu miesto v zozname."
+                             : " Prvý náhradník ({$o['name']}) je na rade, ale nepodarilo sa mu napísať, zavolajte mu a potom mu potvrďte miesto.";
+            }
+        }
+        if ($r && $r['status'] === 'paid') $msg .= ' Platba bola online, vráťte ju v Stripe (Payments → Refund).';
+        flash($msg);
     } elseif (isset($_POST['confirm'])) {
-        // z čakacej listiny na potvrdenú rezerváciu s platbou na mieste
-        $pdo->prepare("UPDATE reservations SET status = 'on_site', pay_method = 'on_site' WHERE id = ? AND status = 'waitlist'")->execute([$id]);
-        flash('Rezervácia z čakacej listiny je potvrdená (platba na mieste). Klientke dajte vedieť e-mailom alebo telefonicky.');
+        // náhradník dostane miesto a príde mu potvrdenie e-mailom aj SMS
+        $u = $pdo->prepare("UPDATE reservations SET status = 'on_site', pay_method = 'on_site' WHERE id = ? AND status = 'waitlist'");
+        $u->execute([$id]);
+        if ($u->rowCount() === 1) {
+            $row = $pdo->prepare('SELECT * FROM reservations WHERE id = ?');
+            $row->execute([$id]);
+            $r = $row->fetch();
+            $sent = $r && filter_var($r['email'], FILTER_VALIDATE_EMAIL) && reservation_notify($r);
+            $sms = $r && sms_to_client((string)$r['phone'], sms_text('confirm', $r));
+            flash('Náhradník má potvrdené miesto.' . ($sent || $sms ? ' Potvrdenie sme poslali' . ($sent ? ' e-mailom' : '') . ($sent && $sms ? ' a' : '') . ($sms ? ' SMS' : '') . '.' : ' Nepodarilo sa odoslať e-mail ani SMS (alebo chýbajú kontakty), dajte klientke vedieť telefonicky.'));
+        }
+    } elseif (isset($_POST['attend'])) {
+        $pdo->prepare("UPDATE reservations SET attended = 1 - attended WHERE id = ? AND status IN ('on_site','paid')")->execute([$id]);
+    } elseif (isset($_POST['pay'])) {
+        // jedno kliknutie: zaplatené (permanentkou / hotovosťou / prevodom / QR) a zároveň „prišla“
+        $via = (string)$_POST['pay'];
+        $row = $pdo->prepare("SELECT * FROM reservations WHERE id = ? AND status = 'on_site' AND paid_at IS NULL");
+        $row->execute([$id]);
+        if (!($r = $row->fetch())) {
+            flash('Táto rezervácia je už zaplatená alebo sa nedá zaplatiť.', 'warn');
+        } elseif ($via === 'pass') {
+            $err = pass_charge_reservation($pdo, $r);
+            if ($err) flash($err, 'err');
+            else { $pdo->prepare('UPDATE reservations SET attended = 1 WHERE id = ?')->execute([$id]); flash($r['name'] . ': odpočítané z permanentky.'); }
+        } elseif (isset($payLabels[$via])) {
+            $pdo->prepare("UPDATE reservations SET paid_via = ?, paid_at = NOW(), attended = 1 WHERE id = ?")->execute([$via, $id]);
+            flash($r['name'] . ': zaplatené (' . mb_strtolower($payLabels[$via]) . ').');
+        }
+    } elseif (isset($_POST['unpay'])) {
+        $row = $pdo->prepare("SELECT * FROM reservations WHERE id = ? AND status = 'on_site'");
+        $row->execute([$id]);
+        if ($r = $row->fetch()) {
+            if (pass_refund_reservation($pdo, $r)) flash('Platba je zrušená, kredit alebo vstup je späť na permanentke.');
+            else $pdo->prepare("UPDATE reservations SET paid_via = NULL, paid_at = NULL WHERE id = ?")->execute([$id]);
+        }
+    } elseif (isset($_POST['add'])) {
+        // ručne pridaná rezervácia (volala, napísala, prišla bez rezervácie)
+        [$class, $date, $time] = array_pad(explode('|', (string)($_POST['slot'] ?? ''), 3), 3, '');
+        $name = in_line($_POST['name'] ?? '', 120);
+        $email = in_line($_POST['email'] ?? '', 190);
+        $phone = in_line($_POST['phone'] ?? '', 30);
+        if ($name === '' || !session_info($class, $date, $time)) {
+            flash('Vyplňte meno a vyberte termín.', 'err');
+        } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            flash('E-mail nie je platný. Nechajte ho prázdny alebo ho opravte.', 'err');
+        } else {
+            $clientId = (int)($_POST['client_id'] ?? 0) ?: client_for($pdo, $name, $email, $phone);
+            $pdo->prepare("INSERT INTO reservations (public_id, class_id, session_date, session_time, name, email, phone, status, pay_method, client_id, created_at)
+                VALUES (?,?,?,?,?,?,?,'on_site','on_site',?,NOW())")
+                ->execute([bin2hex(random_bytes(16)), $class, $date, $time, $name, $email, $phone, $clientId]);
+            flash('Rezervácia pre ' . $name . ' je pridaná.');
+        }
     }
-    redirect(admin_url('reservations', ['show' => $_GET['show'] ?? '']));
+    redirect($self);
 }
 
-$show = ($_GET['show'] ?? '') === 'past' ? 'past' : 'upcoming';
-admin_head('Rezervácie', 'reservations', 'Rezervácie lekcií a ich platby. Obsadenosť v kalendári na webe sa počíta z tohto zoznamu.');
+admin_head('Rezervácie', 'reservations', 'Kto je prihlásený na ktorú lekciu. Pri príchode stačí jedno kliknutie na spôsob platby.');
 
 if (!$pdo): ?>
 <section class="card">
   <h2>Databáza nie je pripojená</h2>
-  <p class="lead">Rezervácie sa teraz len posielajú e-mailom. Pre ukladanie a online platby vytvorte súbor <code>data/config.php</code> podľa <code>data/config.sample.php</code>.</p>
+  <p class="lead">Rezervácie sa teraz len posielajú e-mailom. Pre ukladanie vytvorte súbor <code>data/config.php</code> podľa <code>data/config.sample.php</code>.</p>
 </section>
 <?php admin_foot(); return; endif;
 
-$rows = $pdo->query($show === 'past'
-    ? "SELECT * FROM reservations WHERE session_date < CURDATE() ORDER BY session_date DESC, session_time DESC LIMIT 200"
-    : "SELECT * FROM reservations WHERE session_date >= CURDATE() AND NOT (status = 'expired') ORDER BY session_date, session_time, id LIMIT 500")->fetchAll();
+$where = match ($show) {
+    'past' => "session_date < CURDATE() AND status NOT IN ('expired','pending') ORDER BY session_date DESC, session_time DESC, id LIMIT 300",
+    'upcoming' => "session_date > CURDATE() AND status NOT IN ('expired','pending') ORDER BY session_date, session_time, class_id, id LIMIT 600",
+    default => "session_date = CURDATE() AND status NOT IN ('expired','pending') ORDER BY session_time, class_id, id",
+};
+$rows = $pdo->query("SELECT * FROM reservations WHERE $where")->fetchAll();
+$tabCounts = $pdo->query("SELECT SUM(session_date = CURDATE()) t, SUM(session_date > CURDATE()) u FROM reservations WHERE status IN ('on_site','paid','waitlist')")->fetch();
+
+$groups = [];
+foreach ($rows as $r) $groups[$r['session_date'] . '|' . $r['session_time'] . '|' . $r['class_id']][] = $r;
+
+$slots = [];
+foreach (upcoming_sessions(28) as $s) {
+    if ($s['cancelled'] || new DateTimeImmutable($s['date'] . ' ' . $s['time']) < new DateTimeImmutable('now -2 hours')) continue;
+    $d = new DateTimeImmutable($s['date']);
+    $slots[$s['class'] . '|' . $s['date'] . '|' . $s['time']] = days_sk()[(int)$d->format('N')] . ' ' . $d->format('j. n.') . ' ' . $s['time'] . ' – ' . $classes[$s['class']]['name'];
+}
+$days = days_sk();
 ?>
 <section class="card">
-  <p>
-    <a class="btn<?= $show === 'upcoming' ? '' : ' ghost' ?>" href="<?= e(admin_url('reservations')) ?>">Nadchádzajúce</a>
-    <a class="btn<?= $show === 'past' ? '' : ' ghost' ?>" href="<?= e(admin_url('reservations', ['show' => 'past'])) ?>">Minulé</a>
-  </p>
-  <?php if (!$rows): ?>
-    <p>Zatiaľ tu nie sú žiadne rezervácie.</p>
-  <?php else: ?>
-  <table class="tbl">
-    <thead><tr><th>Termín</th><th>Lekcia</th><th>Klientka</th><th>Stav</th><th>Suma</th><th></th></tr></thead>
-    <tbody>
-    <?php foreach ($rows as $r):
-        $c = $classes[$r['class_id']]['name'] ?? $r['class_id'];
-        $state = $r['status'];
-        $dim = in_array($state, ['cancelled', 'refunded', 'expired'], true); ?>
-      <tr<?= $dim ? ' style="opacity:.55"' : '' ?>>
-        <td><?= e(date('j. n. Y', strtotime($r['session_date']))) ?> <b><?= e($r['session_time']) ?></b></td>
-        <td><?= e($c) ?></td>
-        <td><?= e($r['name']) ?><br><small><a href="mailto:<?= e($r['email']) ?>"><?= e($r['email']) ?></a> · <?= e($r['phone']) ?></small></td>
-        <td><?= e($labels[$state] ?? $state) ?></td>
-        <td><?= e(reservation_money($r['amount_cents'] !== null ? (int)$r['amount_cents'] : null)) ?: '–' ?></td>
-        <td>
-          <?php if (in_array($state, ['on_site', 'waitlist', 'paid', 'pending'], true)): ?>
-          <form method="post" action="<?= e(admin_url('reservations', ['show' => $show])) ?>" style="display:inline">
-            <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-            <?php if ($state === 'waitlist'): ?><button class="btn" name="confirm" value="1">Potvrdiť</button><?php endif; ?>
-            <button class="btn ghost" name="cancel" value="1" onclick="return confirm('Zrušiť túto rezerváciu?')">Zrušiť</button>
-          </form>
-          <?php endif; ?>
-        </td>
-      </tr>
-    <?php endforeach; ?>
-    </tbody>
-  </table>
-  <?php endif; ?>
+  <div class="tabs">
+    <a class="btn<?= $show === 'today' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations')) ?>">Dnes <span class="cnt"><?= (int)$tabCounts['t'] ?></span></a>
+    <a class="btn<?= $show === 'upcoming' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations', ['show' => 'upcoming'])) ?>">Nadchádzajúce <span class="cnt"><?= (int)$tabCounts['u'] ?></span></a>
+    <a class="btn<?= $show === 'past' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations', ['show' => 'past'])) ?>">Minulé</a>
+  </div>
 </section>
+
+<?php if ($show !== 'past'): ?>
+<section class="card">
+  <details>
+    <summary class="sum-h plus">Pridať rezerváciu ručne</summary>
+    <form method="post" action="<?= e($self) ?>" style="margin-top:1rem">
+      <?= csrf_field() ?>
+      <div class="grid">
+        <?php f_select('slot', 'Termín', $slots, '', ['class' => 'full']); ?>
+        <?php f_text('name', 'Meno a priezvisko', '', ['required' => true, 'max' => 120]); ?>
+        <?php f_text('phone', 'Telefón', '', ['max' => 30]); ?>
+        <?php f_text('email', 'E-mail (nepovinné)', '', ['type' => 'email', 'max' => 190, 'hint' => 'Ak ho zadáte, pri zrušení lekcie jej príde e-mail.']); ?>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit" name="add" value="1">Pridať rezerváciu</button></div>
+    </form>
+  </details>
+</section>
+<?php endif; ?>
+
+<?php if (!$groups): ?>
+<section class="card"><p style="margin:0"><?= $show === 'today' ? 'Na dnes nie je nikto prihlásený. Ďalšie dni nájdete v „Nadchádzajúce“.' : 'Zatiaľ tu nie sú žiadne rezervácie.' ?></p></section>
+<?php endif; ?>
+
+<?php foreach ($groups as $key => $list):
+    [$date, $time, $cid] = explode('|', $key);
+    $ts = strtotime($date);
+    $active = count(array_filter($list, fn($r) => in_array($r['status'], ['on_site', 'paid'], true)));
+    $came = count(array_filter($list, fn($r) => $r['attended'] && in_array($r['status'], ['on_site', 'paid'], true)));
+    $cap = session_info($cid, $date, $time)['capacity'] ?? (int)($classes[$cid]['capacity'] ?? 0); ?>
+<section class="card sess">
+  <header class="sess-h">
+    <div><b><?= e($time) ?></b> <span class="sess-name" style="--c:<?= e($classes[$cid]['color'] ?? '#5a8a84') ?>"><?= e($classes[$cid]['name'] ?? $cid) ?></span>
+      <small><?= e($days[(int)date('N', $ts)]) ?> <?= e(date('j. n. Y', $ts)) ?></small></div>
+    <div><span class="tag wood"><?= $active ?> / <?= $cap ?> miest</span><?php if ($came): ?> <span class="tag">prišlo <?= $came ?></span><?php endif; ?></div>
+  </header>
+  <div class="rlist">
+  <?php foreach ($list as $r):
+    $state = $r['status'];
+    $live = in_array($state, ['on_site', 'paid'], true);
+    $isPaid = $r['paid_at'] !== null || $state === 'paid';
+    $pf = ($state === 'on_site' && !$isPaid && $r['client_id']) ? pass_find($pdo, (int)$r['client_id'], $r['class_id'], $r['session_date']) : null;
+    $bal = $r['client_id'] ? client_balance($pdo, (int)$r['client_id']) : null; ?>
+    <div class="rrow<?= in_array($state, ['cancelled', 'refunded'], true) ? ' dim' : '' ?>">
+      <div class="who">
+        <?php if ($r['client_id']): ?><a href="<?= e(admin_url('client', ['id' => (int)$r['client_id']])) ?>"><b><?= e($r['name']) ?></b></a><?php else: ?><b><?= e($r['name']) ?></b><?php endif; ?>
+        <?php if ($state !== 'on_site'): ?><span class="tag<?= $state === 'waitlist' ? ' wood' : '' ?>"><?= e($labels[$state] ?? $state) ?></span><?php endif; ?>
+        <?php if ($state === 'waitlist' && !empty($r['offered_at'])): ?><span class="tag ok">miesto ponúknuté <?= e(date('j.n. H:i', strtotime((string)$r['offered_at']))) ?></span><?php endif; ?>
+        <small><?= e($r['phone']) ?><?= $r['email'] !== '' ? ' · ' . e($r['email']) : '' ?></small>
+        <?php if ($bal && ($bal['cents'] > 0 || $bal['entries'] > 0)): ?>
+          <small class="bal">Permanentka: <b><?= e(implode(' · ', array_filter([$bal['cents'] > 0 ? reservation_money($bal['cents']) : '', $bal['entries'] > 0 ? plural_entries($bal['entries']) : '']))) ?></b></small>
+        <?php endif; ?>
+      </div>
+      <form method="post" action="<?= e($self) ?>" class="acts"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+        <?php if ($state === 'on_site' && !$isPaid): ?>
+          <?php if ($pf): ?>
+            <button class="btn sm primary" name="pay" value="pass">✓ Permanentka −<?= e($pf['cost']['cents'] ? reservation_money($pf['cost']['cents']) : '1 vstup') ?></button>
+          <?php endif; ?>
+          <button class="btn sm" name="pay" value="cash">Hotovosť</button>
+          <button class="btn sm" name="pay" value="transfer">Prevod</button>
+          <button class="btn sm" name="pay" value="qr">QR</button>
+        <?php elseif ($state === 'paid'): ?>
+          <span class="tag ok">✓ Zaplatené online</span>
+          <button class="btn sm<?= $r['attended'] ? ' primary' : ' ghost' ?>" name="attend" value="1"><?= $r['attended'] ? '✓ Prišla' : 'Prišla' ?></button>
+        <?php elseif ($state === 'on_site'): ?>
+          <span class="tag ok">✓ <?= e($r['paid_via'] === 'pass' ? 'Permanentka (' . ((int)$r['charged_cents'] ? reservation_money((int)$r['charged_cents']) : '1 vstup') . ')' : ($payLabels[$r['paid_via']] ?? 'Zaplatené')) ?></span>
+          <?php if (!$r['attended']): ?><button class="btn sm ghost" name="attend" value="1">Prišla</button><?php else: ?><span class="tag">prišla</span><?php endif; ?>
+          <button class="btn sm ghost" name="unpay" value="1" data-confirm="Zrušiť označenie platby? Ak bola z permanentky, kredit sa vráti." title="Zrušiť platbu">↺</button>
+        <?php endif; ?>
+        <?php if ($state === 'waitlist'): ?><button class="btn sm primary" name="confirm" value="1">Potvrdiť miesto</button><?php endif; ?>
+        <?php if (in_array($state, ['on_site', 'waitlist', 'paid', 'pending'], true)): ?>
+          <button class="btn sm ghost danger" name="cancel" value="1" data-confirm="Zrušiť túto rezerváciu?" title="Zrušiť rezerváciu">Zrušiť</button>
+        <?php endif; ?>
+      </form>
+    </div>
+  <?php endforeach; ?>
+  </div>
+</section>
+<?php endforeach; ?>
 <?php admin_foot();

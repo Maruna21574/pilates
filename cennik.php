@@ -28,7 +28,7 @@ function service_card(string $id, array $item, string $href, string $btn): void 
         <p><?= e($item['text']) ?></p>
         <ul class="plain svc-facts">
           <?php if (!empty($item['capacity'])): ?>
-            <li><?= (int)$item['capacity'] === 1 ? 'Individuálne, 1 osoba' : 'Max. ' . (int)$item['capacity'] . ' osôb' ?></li>
+            <li><?= (int)$item['capacity'] === 1 ? 'Individuálne' : 'Malá skupina' ?></li>
             <li><?= (int)$item['duration'] ?> min</li>
           <?php else: ?>
             <li><?= e($item['tag']) ?></li>
