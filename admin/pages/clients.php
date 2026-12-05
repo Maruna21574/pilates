@@ -16,7 +16,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
         // riadok: meno ; e-mail ; telefón ; kredit v € ; platnosť do   (oddelené tabulátorom, bodkočiarkou alebo čiarkou)
         $type = pass_catalog()[(string)($_POST['rates'] ?? '')] ?? pass_catalog()['k38'];
         $made = 0; $passes = 0; $bad = [];
-        foreach (preg_split('/\r\n|\r|\n/', in_str($_POST['rows'] ?? '', 60000)) ?: [] as $n => $line) {
+        foreach (preg_split('/\r\n|\r|\n/', in_str($_POST['rows'] ?? '', 400000)) ?: [] as $n => $line) {
             if (trim($line) === '') continue;
             $cols = str_contains($line, "\t") ? explode("\t", $line) : (str_contains($line, ';') ? explode(';', $line) : explode(',', $line));
             $cols = array_map('trim', $cols);
@@ -199,7 +199,7 @@ admin_head('Klienti', 'clients', 'Všetky klientky, ich permanentky a zostatok k
         Kto už existuje (podľa e-mailu), sa nezduplikuje, len sa jej pridá kredit.</p>
       <?php f_select('rates', 'Sadzby odpočtu pre prenesený kredit', array_map(fn($t) => $t['name'] . ' – ' . $t['hint'], $creditTypes), 'k38',
           ['hint' => 'Koľko sa z kreditu strhne za lekciu. Pri klientke ju viete neskôr upraviť.']); ?>
-      <?php f_area('rows', 'Riadky na import', '', ['rows' => 8, 'max' => 60000, 'hint' => 'Príklad: Jana Nováková; jana@gmail.com; 0900 123 456; 28,50; 31.1.2027']); ?>
+      <?php f_area('rows', 'Riadky na import', '', ['rows' => 8, 'max' => 400000, 'hint' => 'Príklad: Jana Nováková; jana@gmail.com; 0900 123 456; 28,50; 31.1.2027']); ?>
       <div class="actions"><button class="btn primary" type="submit" name="import" value="1">Importovať</button></div>
     </form>
   </details>

@@ -11,3 +11,7 @@ mkadmin.php
 
 data/config.php
 data/.lock
+
+# osobné údaje klientov (export z predchádzajúceho systému)
+img/Barre Pilates/export.pdf
+data/kontakty*.csv
