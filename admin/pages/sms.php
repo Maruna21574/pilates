@@ -9,8 +9,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Najprv treba do data/config.php doplniť kľúče od SMS brány (návod nižšie).', 'err');
         } else {
             $on = !empty($_POST['enabled']);
+            $auto = $on && !empty($_POST['auto']);
             $r = content_set('sms_enabled', $on);
-            $r === true ? flash($on ? 'SMS sú zapnuté. Klientkám budú chodiť pri zrušení lekcie, uvoľnenom mieste a potvrdení náhradníka.' : 'SMS sú vypnuté. Chodia len e-maily.') : flash((string)$r, 'err');
+            if ($r === true) $r = content_set('sms_auto', $auto);
+            $r === true ? flash(!$on ? 'SMS sú vypnuté. Nič sa neposiela, chodia len e-maily.'
+                : ($auto ? 'SMS sú zapnuté, aj automatické (zrušenie lekcie, uvoľnené miesto, potvrdenie náhradníka).'
+                          : 'SMS sú zapnuté. Posielate ich len ručne, automatické sú vypnuté.')) : flash((string)$r, 'err');
         }
     } elseif (isset($_POST['test'])) {
         $to = sms_normalize_phone((string)($_POST['to'] ?? ''));
@@ -45,14 +49,48 @@ $on = sms_enabled();
   <h2>Stav</h2>
   <p>
     SMS brána (TopSMS): <span class="tag <?= $cfg ? 'wood' : '' ?>"><?= $cfg ? 'kľúče sú nastavené' : 'nie je nastavená' ?></span>
-    &nbsp; Posielanie: <span class="tag <?= $on ? 'wood' : '' ?>"><?= $on ? 'zapnuté' : 'vypnuté' ?></span>
+    &nbsp; Ručné SMS: <span class="tag <?= $on ? 'wood' : '' ?>"><?= $on ? 'zapnuté' : 'vypnuté' ?></span>
+    &nbsp; Automatické SMS: <span class="tag <?= sms_auto_enabled() ? 'wood' : '' ?>"><?= sms_auto_enabled() ? 'zapnuté' : 'vypnuté' ?></span>
     <?php if ($cfg && !empty(sms_config()['sender'])): ?>&nbsp; Odosielateľ: <b><?= e((string)sms_config()['sender']) ?></b><?php endif; ?>
   </p>
   <form method="post">
     <?= csrf_field() ?>
-    <?php f_check('enabled', 'Posielať SMS klientkam', $on, 'Ak je vypnuté, chodia len e-maily. SMS stojí asi 4 centy (správa do 70 znakov s diakritikou).'); ?>
+    <?php f_check('enabled', 'Povoliť SMS (ručné správy klientkam)', $on, 'Zapne tlačidlá ✉ SMS pri klientkach a lekciách. SMS stojí asi 4 centy (správa do 70 znakov s diakritikou).'); ?>
+    <div style="height:.6rem"></div>
+    <?php f_check('auto', 'Posielať aj automatické SMS', sms_auto_enabled(), 'Samé odídu pri zrušení lekcie, uvoľnenom mieste pre náhradníka a potvrdení miesta náhradníkovi. Ak je vypnuté, chodia len e-maily a ručné SMS.'); ?>
     <div class="actions"><button class="btn primary" type="submit" name="toggle" value="1">Uložiť</button></div>
   </form>
+</section>
+
+<?php
+$pdo = db();
+$log = $pdo ? $pdo->query('SELECT * FROM sms_log ORDER BY id DESC LIMIT 100')->fetchAll() : [];
+$names = [];
+if ($log) {   // meno klientky podľa čísla
+    foreach ($pdo->query("SELECT id, name, phone FROM clients WHERE phone <> ''")->fetchAll() as $c) {
+        if ($n = sms_normalize_phone((string)$c['phone'])) $names[$n] ??= [$c['name'], (int)$c['id']];
+    }
+}
+?>
+<section class="card">
+  <h2>Odoslané SMS <span class="tag"><?= count($log) ?></span></h2>
+  <?php if (!$log): ?>
+    <p class="lead">Zatiaľ sa neposlala žiadna SMS. Tu uvidíte posledných 100 správ, komu išli a či odišli.</p>
+  <?php else: ?>
+  <table class="tbl">
+    <thead><tr><th>Kedy</th><th>Komu</th><th>Správa</th><th>Stav</th></tr></thead>
+    <tbody>
+    <?php foreach ($log as $m): [$nm, $cid] = $names[$m['to_phone']] ?? [null, 0]; ?>
+      <tr>
+        <td><?= e(date('j. n. H:i', strtotime($m['created_at']))) ?></td>
+        <td><?= $cid ? '<a href="' . e(admin_url('client', ['id' => $cid])) . '"><b>' . e($nm) . '</b></a>' : '<b>' . e($m['to_phone']) . '</b>' ?><br><small><?= e($m['to_phone']) ?></small></td>
+        <td><?= e($m['body']) ?><br><small><?= $m['kind'] === 'manual' ? 'napísané ručne' : 'automatická' ?></small></td>
+        <td><?= $m['ok'] ? '<span class="tag ok">odišla</span>' : '<span class="tag warn">zlyhala</span>' ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
 </section>
 
 <?php if ($cfg): ?>

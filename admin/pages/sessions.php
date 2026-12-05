@@ -36,7 +36,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $r = session_cancel_reservations($pdo, $class, $date, $time);
             $msg = 'Lekcia je zrušená a zmizla z webu.';
-            if ($r['cancelled']) $msg .= " Zrušených rezervácií: {$r['cancelled']}, e-mail dostalo {$r['mailed']}" . (sms_enabled() ? ", SMS {$r['sms']}" : '') . '.';
+            if ($r['cancelled']) $msg .= " Zrušených rezervácií: {$r['cancelled']}, e-mail dostalo {$r['mailed']}" . (sms_auto_enabled() ? ", SMS {$r['sms']}" : '') . '.';
             if ($r['cancelled'] > $r['reached']) $msg .= ' Ostatným (bez e-mailu a funkčného čísla) dajte vedieť telefonicky.';
             if ($r['paid_online']) $msg .= " Online zaplatené ({$r['paid_online']}) vráťte v Stripe.";
             flash($msg, $r['cancelled'] > $r['reached'] ? 'warn' : 'ok');

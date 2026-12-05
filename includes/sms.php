@@ -23,6 +23,11 @@ function sms_enabled(): bool {
     return sms_configured() && !empty(content_load()['sms_enabled']);
 }
 
+/** Automatické SMS (zrušenie lekcie, ponuka miesta, potvrdenie náhradníka): potrebujú aj vlastný vypínač, predvolene vypnuté. */
+function sms_auto_enabled(): bool {
+    return sms_enabled() && !empty(content_load()['sms_auto']);
+}
+
 /**
  * Telefónne číslo v tvare +421900123456 alebo null, ak sa nedá prečítať.
  * Berie „0900 123 456“, „+421 900 123 456“, „00421900123456“, „900123456“.
@@ -65,7 +70,7 @@ function sms_send(string $to, string $text): array {
 
 /** Pošle SMS klientke (číslo sa prevedie do medzinárodného tvaru). Ak sú SMS vypnuté alebo číslo nesedí, nič sa neodošle. */
 function sms_to_client(string $phone, string $text): bool {
-    if (!sms_enabled()) return false;
+    if (!sms_auto_enabled()) return false;
     $to = sms_normalize_phone($phone);
     if ($to === null) return false;
     $ok = sms_send($to, $text)[0];
