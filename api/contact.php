@@ -29,6 +29,9 @@ if ($phone !== '' && !preg_match('/^[0-9+()\/\-\s]{6,30}$/', $phone)) {
 if (mb_strlen($name) > 120 || mb_strlen($message) > 5000) out(false, 'Správa je príliš dlhá.', 422);
 // zabráni vloženiu hlavičiek do e-mailu
 if (preg_match('/[\r\n]/', $name . $email . $phone)) out(false, 'Neplatné údaje.', 422);
+// spam: veľa odkazov alebo veľa správ z jednej adresy
+if (preg_match_all('#https?://|www\.#i', $message) > 2) out(false, 'Správa obsahuje priveľa odkazov. Upravte ju prosím.', 422);
+if (!rate_limit_ok('contact', 3, 15)) out(false, 'Poslali ste viac správ za sebou. Skúste to o chvíľu alebo nám zavolajte.', 429);
 
 $subject = '=?UTF-8?B?' . base64_encode('Správa z webu – ' . $name) . '?=';
 $body    = "Meno: $name\nE-mail: $email\nTelefón: " . ($phone !== '' ? $phone : '–') . "\nSúhlas so spracovaním údajov: áno (" . date('j. n. Y H:i') . ")\n\n$message\n";

@@ -61,6 +61,7 @@ $studioBody = "Nová objednávka darčekovej poukážky\n\n"
     . "Kupujúci: $name\nE-mail: $email\nTelefón: $phone\n"
     . "Súhlas so spracovaním údajov: áno (" . date('j. n. Y H:i') . ")\n\n"
     . "Hotová poukážka na vytlačenie (po prijatí platby):\n$printUrl\n";
+if (!rate_limit_ok('voucher', 3, 15)) out(false, 'Poslali ste viac objednávok za sebou. Skúste to o chvíľu alebo nám zavolajte.', [], 429);
 $okStudio = app_mail($site['email'], $enc("Poukážka – $what – $name"), $studioBody, [
     'From' => $site['email'], 'Reply-To' => $email, 'Content-Type' => 'text/plain; charset=UTF-8',
 ]);

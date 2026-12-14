@@ -42,6 +42,8 @@ if (!$info || !$start || $start < new DateTimeImmutable('now')) {
     out(false, 'Tento termín už nie je k dispozícii. Vyberte prosím iný.', 422);
 }
 
+if (!rate_limit_ok('reserve', 10, 40)) out(false, 'Spravili ste veľa rezervácií za sebou. Skúste to o chvíľu alebo nám zavolajte.', 429);
+
 $pdo = db();
 if ($pdo === null) {
     // záložný režim bez databázy: žiadosť o rezerváciu e-mailom

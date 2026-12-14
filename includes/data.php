@@ -389,6 +389,7 @@ $voucher_secret = 'bfe5d3135e22cb272d7dd559d6ebfdb757540e932b4d0e6c';
 /* ---------- uplatnenie zmien z admin panela (data/content.json) ---------- */
 require_once __DIR__ . '/content.php';
 require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/ratelimit.php';
 $__d = ['site' => $site, 'classes' => $classes, 'individual' => $individual, 'team' => $team, 'schedule' => $schedule, 'faq' => $faq,
         'reviews' => $reviews, 'announcement' => $announcement, 'settings' => $settings, 'hero_slides' => $hero_slides, 'gallery' => gallery_default(), 'texts' => $texts, 'videos' => $videos, 'price_tables' => $price_tables, 'instructors' => $instructors];
 $__r = content_apply($__d, content_load());

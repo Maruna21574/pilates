@@ -161,6 +161,7 @@ const ADMIN_NAV = [
         ['calendar',     'Týždenný kalendár',   'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 3v4M16 3v4M9 14h2M13 14h2'],
         ['reservations', 'Rezervácie a platby', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 15l2 2 4-4'],
         ['sessions',     'Termíny lekcií',      'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'],
+        ['mailing',  'E-maily klientom',   'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 7l9 6 9-6'],
         ['passtypes',    'Permanentky a ceny',  'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
         ['clients',      'Klienti a permanentky','M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M17 14a6 6 0 0 1 4 6'],
     ]],
@@ -200,7 +201,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <title><?= e($title) ?> | Admin – <?= e($site['name']) ?></title>
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="stylesheet" href="../assets/css/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=11">
+  <link rel="stylesheet" href="admin.css?v=12">
 </head>
 <body class="admin">
 <div class="shell">

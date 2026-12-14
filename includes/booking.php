@@ -137,6 +137,26 @@ function db_migrate(PDO $pdo): void {
         created_at DATETIME NOT NULL,
         KEY by_phone (to_phone, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // ručne posielané e-maily klientkam
+    if (!$pdo->query("SHOW COLUMNS FROM clients LIKE 'no_mail'")->fetch()) {
+        $pdo->exec("ALTER TABLE clients ADD COLUMN no_mail TINYINT(1) NOT NULL DEFAULT 0");   // odhlásila sa z noviniek
+    }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS mailings (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        subject VARCHAR(160) NOT NULL,
+        body MEDIUMTEXT NOT NULL,
+        created_at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS mailing_recipients (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        mailing_id INT UNSIGNED NOT NULL,
+        client_id INT UNSIGNED NULL,
+        name VARCHAR(140) NOT NULL,
+        email VARCHAR(190) NOT NULL,
+        status VARCHAR(10) NOT NULL,
+        sent_at DATETIME NULL,
+        KEY by_mailing (mailing_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     if (!$pdo->query("SHOW COLUMNS FROM session_overrides LIKE 'instructor'")->fetch()) {
         $pdo->exec("ALTER TABLE session_overrides ADD COLUMN instructor VARCHAR(40) NULL");
     }

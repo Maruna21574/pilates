@@ -308,3 +308,27 @@ details[open] > summary.plus::before { content: "−"; }
 .cal-edit form { display: grid; gap: .4rem; margin-top: .4rem; }
 .cal-edit label { display: grid; gap: .15rem; font-size: .75rem; color: var(--muted); }
 .cal-edit input, .cal-edit select { width: 100%; min-width: 0; font: inherit; font-size: .85rem; padding: .3rem .4rem; border: 1px solid var(--t200); border-radius: 8px; background: #fff; }
+
+/* e-maily klientom */
+.ml .field { display: grid; gap: .3rem; margin-bottom: .8rem; }
+.ml input[type="search"], .ml input[type="email"], .ml .field input { font: inherit; padding: .6rem .8rem; border: 1px solid var(--t200); border-radius: 12px; background: var(--t50); max-width: 100%; }
+.ml-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.ml-editor { max-width: 600px; min-height: 260px; padding: 24px 32px; border: 1px solid var(--t200); border-radius: 14px; background: #fff; font: 16px/1.6 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
+.ml-editor p { margin: 0 0 14px; }
+.ml-editor h2 { font-size: 22px; font-weight: 600; color: var(--t800); margin: 22px 0 12px; }
+.ml-editor img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+.ml-editor a[data-btn] { display: inline-block; padding: 12px 28px; border-radius: 40px; background: var(--t700); color: #fff; text-decoration: none; font-weight: 600; }
+.ml .actions { flex-wrap: wrap; align-items: center; }
+[data-msg] { font-size: .9rem; color: var(--ok); }
+[data-msg].bad { color: var(--danger); }
+.ml-filter { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+.ml-filter input[type="search"] { flex: 1 1 220px; }
+.ml-list { max-height: 380px; overflow-y: auto; border: 1px solid var(--t100); border-radius: 12px; }
+.ml-list label { display: flex; gap: .6rem; align-items: center; padding: .4rem .7rem; border-bottom: 1px solid var(--t100); cursor: pointer; }
+.ml-list label.off { opacity: .5; }
+.ml-list small { color: var(--muted); overflow-wrap: anywhere; }
+.ml-bar { width: 100%; height: 14px; accent-color: var(--t600); }
+.ml-dialog { width: min(680px, calc(100% - 1rem)); max-height: 90vh; border: 0; border-radius: 16px; padding: .8rem; }
+.ml-dialog::backdrop { background: rgba(31, 59, 56, .55); }
+.ml .actions { display: flex; position: static; background: none; padding-inline: 0; }
+.ml .actions input[type="email"] { width: auto; flex: 0 1 280px; }

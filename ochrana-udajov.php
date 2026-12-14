@@ -26,7 +26,8 @@ page_hero('Súkromie', 'Ochrana <span class="script" style="font-size:1.15em">os
         <li><strong>Kontaktný formulár</strong> – meno, e-mail, telefón (ak ho uvediete) a text správy. Spracúvame ich na vybavenie vašej požiadavky. Právny základ: váš súhlas (čl. 6 ods. 1 písm. a) GDPR).</li>
         <li><strong>Rezervácia lekcií</strong> – meno, e-mail, telefón a vybraná lekcia. Spracúvame ich na evidenciu a organizáciu lekcií. Právny základ: opatrenia pred uzavretím zmluvy a plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR).</li>
         <li><strong>Permanentky a evidencia návštev</strong> – zakúpené permanentky, ich zostatok, odpočty, platby a účasť na lekciách. Právny základ: plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR) a plnenie zákonných povinností pri účtovníctve (čl. 6 ods. 1 písm. c) GDPR).</li>
-        <li><strong>SMS a e-mailové správy k lekciám</strong> – telefónne číslo a e-mail použijeme na potvrdenie rezervácie, oznámenie o voľnom mieste, zmene alebo zrušení lekcie. Reklamné správy takto neposielame. Právny základ: plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR).</li>
+        <li><strong>SMS a e-mailové správy k lekciám</strong> – telefónne číslo a e-mail použijeme na potvrdenie rezervácie, oznámenie o voľnom mieste, zmene alebo zrušení lekcie. Právny základ: plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR).</li>
+        <li><strong>Novinky e-mailom</strong> – klientom štúdia môžeme občas poslať informácie o našich službách, termínoch a otváracích hodinách. Právny základ: oprávnený záujem (čl. 6 ods. 1 písm. f) GDPR). Z odberu sa môžete kedykoľvek odhlásiť odkazom v každej takej správe.</li>
         <li><strong>Prevádzka webu</strong> – technické údaje, ktoré vzniknú pri návšteve stránky (napríklad IP adresa a čas prístupu v záznamoch servera). Spracúvame ich na zabezpečenie a prevádzku webu. Právny základ: oprávnený záujem (čl. 6 ods. 1 písm. f) GDPR).</li>
       </ul>
 

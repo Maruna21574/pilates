@@ -1,6 +1,7 @@
 # runtime dáta a tajomstvá (nikdy do gitu)
 data/admin.json.php*
 data/content.json
+data/ratelimit.json
 data/backups/*
 data/login-attempts*
 data/*.log

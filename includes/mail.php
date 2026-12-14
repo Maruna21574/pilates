@@ -14,6 +14,7 @@ function app_mail(string $to, string $subject, string $body, array|string $heade
     $config = is_file(__DIR__ . '/../data/config.php') ? require __DIR__ . '/../data/config.php' : [];
     $smtp = (array)($config['smtp'] ?? []);
     if (empty($smtp['user']) || empty($smtp['pass'])) return @mail($to, $subject, $body, $headers);
+    [$body, $headers] = mail_branded($body, $headers);
     try {
         smtp_send($smtp, $to, $subject, $body, $headers);
         return true;
@@ -21,6 +22,57 @@ function app_mail(string $to, string $subject, string $body, array|string $heade
         error_log('E-mail: ' . $e->getMessage());
         return false;
     }
+}
+
+/** Vzhľad všetkých e-mailov: logo v hlavičke, obsah, kontakty v pätičke. */
+function mail_layout(string $content, string $base, string $extra = ''): string {
+    global $site;
+    $q = fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    return '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
+        . '<body style="margin:0;padding:0;background:#f3f7f6">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f7f6"><tr><td align="center" style="padding:24px 12px">'
+        . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1d3330;font-size:16px;line-height:1.6">'
+        . '<tr><td align="center" style="background:#3f6f6a;padding:22px 20px;color:#ffffff"><img src="' . $q($base) . '/assets/img/logo-white.png" width="190" alt="' . $q($site['name']) . '" style="display:block;width:190px;max-width:60%;height:auto;margin:0 auto;border:0;color:#ffffff;font-size:20px"></td></tr>'
+        . '<tr><td style="padding:30px 32px">' . $content . '</td></tr>'
+        . '<tr><td style="padding:20px 32px;background:#e3ecea;font-size:13px;color:#5f7774">'
+        . $q($site['name']) . ', ' . $q($site['address']) . '<br>' . $q($site['phone']) . ' · <a href="mailto:' . $q($site['email']) . '" style="color:#3f6f6a">' . $q($site['email']) . '</a>'
+        . ' · <a href="' . $q($base) . '" style="color:#3f6f6a">web</a>' . ($extra !== '' ? '<br><br>' . $extra : '')
+        . '</td></tr></table></td></tr></table></body></html>';
+}
+
+/** Obyčajný text správy prevedený na HTML: odseky, odkazy a odsadené riadky (termín lekcie) vo zvýraznenom rámčeku. */
+function mail_text_to_html(string $text): string {
+    $out = '';
+    foreach (preg_split('/\n\s*\n/', trim(str_replace("\r\n", "\n", $text), "\n")) ?: [] as $block) {
+        $box = str_starts_with($block, '  ');
+        $h = nl2br(htmlspecialchars(trim($block), ENT_QUOTES, 'UTF-8'), false);
+        $h = preg_replace('#https?://[^\s<]+[^\s<.,)]#u', '<a href="$0" style="color:#3f6f6a">$0</a>', $h) ?? $h;
+        $out .= $box
+            ? '<p style="margin:0 0 16px;padding:14px 18px;border-left:4px solid #3f6f6a;border-radius:8px;background:#f3f7f6;font-weight:600">' . $h . '</p>'
+            : '<p style="margin:0 0 14px">' . $h . '</p>';
+    }
+    return $out;
+}
+
+/**
+ * Textové správy z webu (rezervácia, formulár, poukážka…) doplní o HTML podobu s logom. Iné správy nechá tak.
+ * @param array<string,string>|string $headers
+ * @return array{0:string,1:array<string,string>|string}
+ */
+function mail_branded(string $body, array|string $headers): array {
+    global $site;
+    $type = is_array($headers) ? (string)($headers['Content-Type'] ?? '') : (preg_match('/^Content-Type:\s*(.+)$/mi', $headers, $m) ? $m[1] : '');
+    if (empty($site['url']) || ($type !== '' && stripos($type, 'text/plain') === false)) return [$body, $headers];
+
+    if (is_string($headers)) {
+        $list = [];
+        foreach (preg_split('/\r?\n/', $headers) ?: [] as $line) if (str_contains($line, ':')) { [$k, $v] = explode(':', $line, 2); $list[trim($k)] = trim($v); }
+        $headers = $list;
+    }
+    $b = 'op-' . bin2hex(random_bytes(12));
+    $part = fn(string $mime, string $data): string => "--$b\r\nContent-Type: $mime; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($data));
+    $headers['Content-Type'] = "multipart/alternative; boundary=\"$b\"";
+    return [$part('text/plain', $body) . $part('text/html', mail_layout(mail_text_to_html(str_replace("{$site['name']}\n{$site['address']}", '', $body)), $site['url'])) . "--$b--\r\n", $headers];
 }
 
 /** @param array<string,string>|string $headers */
@@ -44,7 +96,9 @@ function smtp_send(array $smtp, string $to, string $subject, string $body, array
         . 'Message-ID: <' . bin2hex(random_bytes(16)) . "@$domain>\r\n"
         . "To: $to\r\nSubject: " . $clean($subject) . "\r\nMIME-Version: 1.0\r\n";
     foreach ($h as $k => $v) $data .= "$k: $v\r\n";
-    $data .= "Content-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));   // base64: bez problémov s diakritikou a bodkami
+    $data .= str_starts_with((string)$h['Content-Type'], 'multipart/')
+        ? "\r\n" . $body                                                              // časti sú už zakódované
+        : "Content-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));   // base64: bez problémov s diakritikou a bodkami
 
     $host = (string)($smtp['host'] ?? '127.0.0.1');
     $port = (int)($smtp['port'] ?? 25);

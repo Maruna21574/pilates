@@ -204,6 +204,7 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
     <?php if (sms_enabled() && sms_normalize_phone((string)$client['phone'])): ?>
       <button type="button" class="btn" data-sms data-sms-name="<?= e($client['name']) ?>" data-sms-text="Organic Pilates: ">✉ Poslať SMS</button>
     <?php endif; ?>
+    <?php if (!empty($client['email'])): ?><a class="btn ghost" href="<?= e(admin_url('mailing', ['to' => (int)$client['id']])) ?>">✉ Napísať e-mail</a><?php endif; ?>
     <button type="button" class="btn primary" data-dialog-open="addPass">+ Pridať permanentku</button>
   </div>
 </section>
