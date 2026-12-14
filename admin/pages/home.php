@@ -3,7 +3,7 @@ defined('ADMIN') or exit;
 
 $ov = content_load();
 $noPrice = array_keys(array_filter($classes, fn($c) => trim((string)($c['price'] ?? '')) === ''));
-if (trim((string)($individual['price'] ?? '')) === '') $noPrice[] = 'individualne';
+if (!array_filter($individual['variants'], fn($v) => $v['price'] !== '')) $noPrice[] = 'individualne';
 $placeholderReviews = count(array_filter($reviews, fn($r) => $r['name'] === 'Meno Priezvisko'));
 $placeholderTeam = count(array_filter($team, fn($m) => str_contains($m['name'], 'doplníme')));
 
@@ -53,7 +53,7 @@ admin_head('Prehľad', 'home', 'Vitajte v správe webu. Tu upravíte texty, ceny
     <thead><tr><th>Čas</th><th>Lekcia</th><th>Prihlásené</th><th>Prišli</th><th>Zaplatené</th></tr></thead>
     <tbody>
     <?php foreach ($today as $t): ?>
-      <tr><td><b><?= e($t['time']) ?></b></td><td><?= e($classes[$t['class']]['name']) ?></td>
+      <tr><td><b><?= e($t['time']) ?></b></td><td><a href="<?= e(admin_url('reservations', ['slot' => $t['class'] . '|' . $t['date'] . '|' . $t['time']])) ?>"><?= e($classes[$t['class']]['name']) ?></a><?= ($who = instructor_name($t['instructor'] ?? '')) !== '' ? ' <small>· ' . e($who) . '</small>' : '' ?></td>
         <td><?= (int)($t['c']['res'] ?? 0) ?><?= !empty($t['c']['wait']) ? ' <span class="tag wood">náhradníci ' . (int)$t['c']['wait'] . '</span>' : '' ?></td>
         <td><?= (int)($t['c']['came'] ?? 0) ?></td><td><?= (int)($t['c']['paid'] ?? 0) ?></td></tr>
     <?php endforeach; ?>

@@ -21,7 +21,9 @@ function service_card(string $id, array $item, string $href, string $btn): void 
     <img class="svc-thumb" src="<?= e(svc_thumb($item)) ?>" alt="" loading="lazy"<?= !empty($item['pos']) ? ' style="object-position:' . e($item['pos']) . '"' : '' ?>>
     <div class="svc-body">
       <h3><?= e($item['name']) ?></h3>
-      <p class="svc-price">Cena: <b><?= price_html($item) ?></b></p>
+      <?php if (!empty($item['variants'])): ?>
+        <?php foreach ($item['variants'] as $v): if ($v['price'] === '') continue; ?><p class="svc-price"><?= e($v['label']) ?>: <b><?= e($v['price']) ?></b></p><?php endforeach; ?>
+      <?php else: ?><p class="svc-price">Cena: <b><?= price_html($item) ?></b></p><?php endif; ?>
       <p class="svc-lead"><?= e($item['lead']) ?></p>
       <details class="svc-more">
         <summary><span class="more">Zobraziť viac</span><span class="less">Zobraziť menej</span></summary>
@@ -32,6 +34,7 @@ function service_card(string $id, array $item, string $href, string $btn): void 
             <li><?= (int)$item['duration'] ?> min</li>
           <?php else: ?>
             <li><?= e($item['tag']) ?></li>
+            <li><?= (int)$item['duration'] ?> min</li>
           <?php endif; ?>
         </ul>
         <a class="btn btn-primary btn-sm" href="<?= e($href) ?>"><?= e($btn) ?></a>

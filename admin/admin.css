@@ -273,3 +273,38 @@ details[open] > summary.plus::before { content: "−"; }
 .sms-count { color: var(--muted); }
 .sms-name { font-weight: 500; color: var(--t700); }
 @media (max-width: 720px) { .cact { margin-left: 0; width: 100%; } .cact .btn { flex: 1 1 auto; } }
+
+/* rozvrh: cvičenie, deň, čas, inštruktorka */
+.grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 980px) { .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .grid.four { grid-template-columns: minmax(0, 1fr); } }
+
+/* hromadné odpočítanie z permanentky */
+.bulkbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem 1.2rem; border-bottom: 1px solid var(--t100); }
+.rrow .who .pick { position: absolute; left: 0; top: .2rem; width: 1.15rem; height: 1.15rem; accent-color: var(--t700); }
+.rrow .who:has(.pick) { position: relative; padding-left: 1.9rem; }
+.used-out { margin: 0 0 1rem; font-weight: 500; color: var(--t800); }
+.used-out.bad { color: #a33; }
+
+/* týždenný kalendár */
+.cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.cal-nav strong { font-weight: 500; font-size: 1.1rem; margin-right: auto; }
+.cal { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; align-items: start; }
+.cal-day { background: #fff; border: 1px solid var(--t100); border-radius: var(--radius); padding: .7rem; min-width: 0; }
+.cal-day.today { border-color: var(--t500); box-shadow: 0 0 0 2px var(--t200); }
+.cal-day.past { opacity: .65; }
+.cal-day h3 { font-size: 1rem; font-weight: 500; margin: 0 0 .6rem; }
+.cal-day h3 small { color: var(--muted); font-weight: 400; }
+.cal-empty { color: var(--muted); font-size: .85rem; margin: .4rem 0; }
+.cal-item { border: 1px solid var(--t100); border-left: 4px solid var(--t500); border-radius: 10px; padding: .45rem .55rem; margin-bottom: .5rem; background: var(--t50); font-size: .9rem; }
+.cal-item.off { opacity: .5; }
+.cal-item.full .cal-top a { color: var(--warn); font-weight: 600; }
+.cal-top { display: flex; justify-content: space-between; gap: .4rem; }
+.cal-top a { text-decoration: none; white-space: nowrap; }
+.cal-name { font-weight: 500; }
+.cal-people { list-style: none; margin: .3rem 0 0; padding: .3rem 0 0; border-top: 1px dashed var(--t200); font-size: .85rem; overflow-wrap: anywhere; }
+.cal-people li.wait { color: var(--muted); }
+.cal-edit summary { cursor: pointer; color: var(--t700); font-size: .82rem; margin-top: .3rem; }
+.cal-edit form { display: grid; gap: .4rem; margin-top: .4rem; }
+.cal-edit label { display: grid; gap: .15rem; font-size: .75rem; color: var(--muted); }
+.cal-edit input, .cal-edit select { width: 100%; min-width: 0; font: inherit; font-size: .85rem; padding: .3rem .4rem; border: 1px solid var(--t200); border-radius: 8px; background: #fff; }

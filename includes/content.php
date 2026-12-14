@@ -129,6 +129,9 @@ function content_apply(array $d, array $o): array {
             $row['for']      = array_key_exists('for', $c) ? c_lines($c['for']) : ($base['for'] ?? []);
             $row['images']   = array_key_exists('images', $c) ? c_lines($c['images']) : ($base['images'] ?? []);
             $row['video']    = array_key_exists('video', $c) ? (c_str($c['video']) ?: null) : ($base['video'] ?? null);
+            // z ktorých permanentiek sa lekcia odpočíta (chýbajúca hodnota = predvolené pravidlo, pozri passes.php)
+            if (in_array($c['pass_credit'] ?? '', ['mat', 'reformer', 'none'], true)) $row['pass_credit'] = $c['pass_credit'];
+            if (is_array($c['pass_entries'] ?? null)) $row['pass_entries'] = array_values(array_intersect(['vital', 'individual'], $c['pass_entries']));
             if (c_str($row['name'] ?? '') === '') continue;
             $list[$id] = $row;
         }
@@ -141,6 +144,17 @@ function content_apply(array $d, array $o): array {
         if (array_key_exists('for', $i))    $r['individual']['for'] = c_lines($i['for']);
         if (array_key_exists('images', $i)) $r['individual']['images'] = c_lines($i['images']);
         if (c_str($r['individual']['name'] ?? '') === '') $r['individual']['name'] = $b['name'];
+        if (isset($i['duration'])) $r['individual']['duration'] = max(5, min(240, (int)$i['duration']));
+        if (is_array($i['variants'] ?? null)) {
+            $list = [];
+            foreach ($i['variants'] as $v) {
+                if (is_array($v) && c_str($v['label'] ?? '') !== '') $list[] = ['label' => c_str($v['label']), 'price' => c_str($v['price'] ?? '')];
+            }
+            $r['individual']['variants'] = $list;
+        } elseif (c_str($i['price'] ?? '') !== '' && isset($r['individual']['variants'][0])) {
+            $old = c_str($i['price']);   // cena uložená ešte pred zavedením variantov; holé číslo doplníme o €
+            $r['individual']['variants'][0]['price'] = preg_match('/^\d+([.,]\d+)?$/', $old) ? $old . ' €' : $old;
+        }
     }
 
     if (isset($o['price_tables']) && is_array($o['price_tables'])) {
@@ -174,13 +188,21 @@ function content_apply(array $d, array $o): array {
         $r['team'] = $list;
     }
 
+    if (isset($o['instructors']) && is_array($o['instructors'])) {
+        $list = [];
+        foreach ($o['instructors'] as $m) {
+            if (is_array($m) && preg_match('/^[a-z0-9-]{1,40}$/', (string)($m['id'] ?? '')) && c_str($m['name'] ?? '') !== '') $list[] = ['id' => $m['id'], 'name' => c_str($m['name'])];
+        }
+        $r['instructors'] = $list;
+    }
+
     if (isset($o['schedule']) && is_array($o['schedule'])) {
         $list = [];
         foreach ($o['schedule'] as $s) {
             if (!is_array($s)) continue;
             $cls = c_str($s['class'] ?? ''); $day = (int)($s['day'] ?? 0); $time = c_str($s['time'] ?? '');
             if (!isset($r['classes'][$cls]) || $day < 1 || $day > 7 || !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $time)) continue;
-            $list[] = ['class' => $cls, 'day' => $day, 'time' => $time];
+            $list[] = ['class' => $cls, 'day' => $day, 'time' => $time, 'instructor' => c_str($s['instructor'] ?? '')];
         }
         $r['schedule'] = $list;
     } else {

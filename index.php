@@ -70,6 +70,7 @@ require __DIR__ . '/includes/partials.php';
       <h2><?= e($individual['name']) ?></h2>
       <p class="lead" style="font-weight:300;font-size:1.15rem"><?= e($individual['lead']) ?></p>
       <ul class="list-check"><?php foreach ($individual['for'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
+      <p><?= (int)$individual['duration'] ?> min<?php foreach ($individual['variants'] as $v): if ($v['price'] === '') continue; ?> · <?= e($v['label']) ?>: <b><?= e($v['price']) ?></b><?php endforeach; ?></p>
       <div class="btn-row">
         <a class="btn btn-primary" href="kontakt.php">Dohodnúť lekciu</a>
         <a class="btn btn-ghost-dark" href="cvicenia.php#individualne">Viac</a>

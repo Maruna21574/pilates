@@ -134,6 +134,19 @@ $individual = [
     'text' => 'Individuálna lekcia pre jednu alebo dve osoby. Môžete využiť všetky pomôcky a stroje v štúdiu – reformer, Ladder Barrel aj malé náradie. Hodí sa na rehabilitačné cvičenie, na prípravu na skupinovky aj pre toho, kto sa chce cvičeniu venovať naplno.',
     'for' => ['Pre toho, kto potrebuje individuálny prístup', 'Pri špecifických zdravotných požiadavkách', 'Pre dvojice (kamarátky, partneri)'],
     'images' => ['reformer-03.jpg'],
+    'duration' => 55,
+    // varianty podľa počtu osôb, ceny sa upravujú v admine (Individuálne lekcie alebo Ceny)
+    'variants' => [
+        ['label' => '1 – 2 osoby', 'price' => '35 €'],
+        ['label' => '2 – 3 osoby', 'price' => '24 € / osoba'],
+        ['label' => '4 osoby',     'price' => '23 € / osoba'],
+    ],
+];
+
+/** Inštruktorky, ktoré sa dajú priradiť k hodinám v rozvrhu (mení sa v admine → Rozvrh). Id ostáva aj po premenovaní. */
+$instructors = [
+    ['id' => 'evka', 'name' => 'Evka'], ['id' => 'dominika', 'name' => 'Dominika'], ['id' => 'ninka', 'name' => 'Ninka'],
+    ['id' => 'lenka', 'name' => 'Lenka'], ['id' => 'kika', 'name' => 'Kika'],
 ];
 
 /**
@@ -375,11 +388,13 @@ $voucher_secret = 'bfe5d3135e22cb272d7dd559d6ebfdb757540e932b4d0e6c';
 
 /* ---------- uplatnenie zmien z admin panela (data/content.json) ---------- */
 require_once __DIR__ . '/content.php';
+require_once __DIR__ . '/mail.php';
 $__d = ['site' => $site, 'classes' => $classes, 'individual' => $individual, 'team' => $team, 'schedule' => $schedule, 'faq' => $faq,
-        'reviews' => $reviews, 'announcement' => $announcement, 'settings' => $settings, 'hero_slides' => $hero_slides, 'gallery' => gallery_default(), 'texts' => $texts, 'videos' => $videos, 'price_tables' => $price_tables];
+        'reviews' => $reviews, 'announcement' => $announcement, 'settings' => $settings, 'hero_slides' => $hero_slides, 'gallery' => gallery_default(), 'texts' => $texts, 'videos' => $videos, 'price_tables' => $price_tables, 'instructors' => $instructors];
 $__r = content_apply($__d, content_load());
 [$site, $classes, $individual, $team, $schedule, $faq, $reviews, $announcement, $settings, $hero_slides, $gallery, $texts, $videos, $price_tables] =
     [$__r['site'], $__r['classes'], $__r['individual'], $__r['team'], $__r['schedule'], $__r['faq'], $__r['reviews'], $__r['announcement'], $__r['settings'], $__r['hero_slides'], $__r['gallery'], $__r['texts'], $__r['videos'], $__r['price_tables']];
+$instructors = $__r['instructors'];
 $videos_home    = array_values(array_filter($videos, fn($v) => $v['home']));
 $videos_gallery = array_values(array_filter($videos, fn($v) => $v['gallery']));
 $voucher_validity_months = $settings['voucher_validity_months'];
@@ -396,3 +411,10 @@ function is_current(string $file): string {
 
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function media(string $f): string { return 'assets/media/' . $f; }
+
+/** Meno inštruktorky podľa id; prázdny reťazec, ak nie je priradená alebo už bola odstránená. */
+function instructor_name(?string $id): string {
+    global $instructors;
+    foreach ($instructors as $i) if ($i['id'] === $id) return $i['name'];
+    return '';
+}

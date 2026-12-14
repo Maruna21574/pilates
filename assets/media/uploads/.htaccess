@@ -1,16 +1,6 @@
 # Nahrané súbory sa nikdy nespúšťajú ako skripty.
-<IfModule mod_php.c>
-  php_flag engine off
-</IfModule>
-<IfModule mod_php7.c>
-  php_flag engine off
-</IfModule>
-<IfModule mod_php8.c>
-  php_flag engine off
-</IfModule>
-RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .phps
-Options -ExecCGI -Indexes
-<FilesMatch "\.(php|phtml|php[0-9]?|phps|cgi|pl|py|sh)$">
+# (php_flag, RemoveHandler a Options sa nepoužívajú – server organicpilates.sk ich nepovoľuje a vracia chybu 500.)
+<FilesMatch "\.(php|phtml|phar|php[0-9]?|phps|cgi|pl|py|sh)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

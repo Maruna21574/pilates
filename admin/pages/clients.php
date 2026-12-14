@@ -110,7 +110,7 @@ $page = min($page, $pages);
 $st = $pdo->prepare($select . ' LIMIT ' . $perPage . ' OFFSET ' . (($page - 1) * $perPage));
 $st->execute($args);
 $rows = $st->fetchAll();
-$url = fn(array $o = []) => admin_url('clients', array_filter(['q' => $q, 'f' => $f === 'all' ? '' : $f, 's' => $s === 'name' ? '' : $s] + $o, fn($v) => $v !== '' && $v !== null && $v !== 1));
+$url = fn(array $o = []) => admin_url('clients', array_filter(array_merge(['q' => $q, 'f' => $f === 'all' ? '' : $f, 's' => $s === 'name' ? '' : $s], $o), fn($v) => $v !== '' && $v !== null && $v !== 1));
 $creditTypes = array_filter(pass_catalog(), fn($t) => $t['kind'] === 'credit');
 
 admin_head('Klienti', 'clients', 'Všetky klientky, ich permanentky a zostatok kreditu. Klientka vznikne sama pri prvej rezervácii.');

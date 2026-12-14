@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.organicpilates.sk/</loc><lastmod>2026-10-31</lastmod><priority>1.0</priority></url>
-  <url><loc>https://www.organicpilates.sk/cvicenia.php</loc><lastmod>2026-10-31</lastmod><priority>0.9</priority></url>
-  <url><loc>https://www.organicpilates.sk/rezervacia.php</loc><lastmod>2026-10-31</lastmod><priority>0.9</priority></url>
-  <url><loc>https://www.organicpilates.sk/cennik.php</loc><lastmod>2026-10-31</lastmod><priority>0.8</priority></url>
-  <url><loc>https://www.organicpilates.sk/poukazky.php</loc><lastmod>2026-10-31</lastmod><priority>0.6</priority></url>
-  <url><loc>https://www.organicpilates.sk/o-nas.php</loc><lastmod>2026-10-31</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.organicpilates.sk/galeria.php</loc><lastmod>2026-10-31</lastmod><priority>0.6</priority></url>
-  <url><loc>https://www.organicpilates.sk/kontakt.php</loc><lastmod>2026-10-31</lastmod><priority>0.8</priority></url>
-  <url><loc>https://www.organicpilates.sk/ochrana-udajov.php</loc><lastmod>2026-10-31</lastmod><priority>0.2</priority></url>
+  <url><loc>https://www.organicpilates.sk/cvicenia</loc><lastmod>2026-10-31</lastmod><priority>0.9</priority></url>
+  <url><loc>https://www.organicpilates.sk/rezervacia</loc><lastmod>2026-10-31</lastmod><priority>0.9</priority></url>
+  <url><loc>https://www.organicpilates.sk/cennik</loc><lastmod>2026-10-31</lastmod><priority>0.8</priority></url>
+  <url><loc>https://www.organicpilates.sk/poukazky</loc><lastmod>2026-10-31</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.organicpilates.sk/o-nas</loc><lastmod>2026-10-31</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.organicpilates.sk/galeria</loc><lastmod>2026-10-31</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.organicpilates.sk/kontakt</loc><lastmod>2026-10-31</lastmod><priority>0.8</priority></url>
+  <url><loc>https://www.organicpilates.sk/ochrana-udajov</loc><lastmod>2026-10-31</lastmod><priority>0.2</priority></url>
+  <url><loc>https://www.organicpilates.sk/cookies</loc><lastmod>2026-10-31</lastmod><priority>0.2</priority></url>
 </urlset>

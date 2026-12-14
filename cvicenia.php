@@ -65,6 +65,10 @@ function class_media(array $c, string $alt): void {
       <h2><?= e($individual['name']) ?></h2>
       <p style="font-size:1.15rem;font-weight:300"><?= e($individual['lead']) ?></p>
       <p><?= e($individual['text']) ?></p>
+      <div class="facts">
+        <span class="chip"><?= (int)$individual['duration'] ?> min</span>
+        <?php foreach ($individual['variants'] as $v): ?><span class="chip"><?= e($v['label']) ?><?= $v['price'] !== '' ? ': ' . e($v['price']) : '' ?></span><?php endforeach; ?>
+      </div>
       <ul class="list-check"><?php foreach ($individual['for'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
       <a class="btn btn-primary" href="kontakt.php">Dohodnúť individuálnu lekciu</a>
     </div>

@@ -27,6 +27,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $type = (string)($_POST['type'] ?? '');
         $via = (string)($_POST['via'] ?? '');
         $start = parse_date_sk((string)($_POST['start'] ?? '')) ?? date('Y-m-d');
+        // prenos z predchádzajúceho systému: koľko jej ešte zostáva a dokedy platí (nepovinné)
+        $leftRaw = trim((string)($_POST['left'] ?? ''));
+        $untilRaw = trim((string)($_POST['valid_until'] ?? ''));
+        $until = $untilRaw === '' ? null : parse_date_sk($untilRaw);
+        $total = $type === 'custom' ? in_int($_POST['c_entries'] ?? '', 1, 100, 0) : (int)($catalog[$type]['credit'] ?? $catalog[$type]['entries'] ?? 0);
+        $isCredit = ($catalog[$type]['kind'] ?? '') === 'credit';
+        $left = $leftRaw === '' ? null : ($isCredit ? parse_cents($leftRaw) : (preg_match('/^\d{1,3}$/', $leftRaw) ? (int)$leftRaw : null));
+        if ($untilRaw !== '' && !$until) { flash('Dátum „Platí do“ zadajte napr. 31.12.2026.', 'err'); redirect($self); }
+        if ($leftRaw !== '' && ($left === null || $left < 0 || $left > $total)) {
+            flash('Zostatok musí byť od 0 po ' . ($isCredit ? reservation_money($total) : $total) . '. Permanentka nebola pridaná.', 'err'); redirect($self);
+        }
+        $newId = 0;
         if ($type === 'custom') {
             // vlastná vstupová permanentka (napr. 10 vstupov, platí na všetky lekcie)
             $n = in_int($_POST['c_entries'] ?? '', 1, 100, 0);
@@ -36,14 +48,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$n || !$m || ($priceRaw !== '' && ($price === null || $price < 0))) {
                 flash('Vyplňte počet vstupov a platnosť v mesiacoch (cenu zadajte napr. 80 alebo nechajte prázdnu).', 'err');
             } else {
-                pass_issue_custom($pdo, $id, $n, $m, $price, isset(PAY_VIA[$via]) ? $via : null, $start);
+                $newId = pass_issue_custom($pdo, $id, $n, $m, $price, isset(PAY_VIA[$via]) ? $via : null, $start);
                 flash('Permanentka na ' . plural_entries($n) . ' je pridaná.');
             }
         } elseif (!isset($catalog[$type])) {
             flash('Vyberte permanentku.', 'err');
         } else {
-            pass_issue($pdo, $id, $type, isset(PAY_VIA[$via]) ? $via : null, $start);
+            $newId = pass_issue($pdo, $id, $type, isset(PAY_VIA[$via]) ? $via : null, $start);
             flash('Permanentka „' . $catalog[$type]['name'] . '“ je pridaná.');
+        }
+        if ($newId) {
+            if ($left !== null && $left < $total) {
+                $used = $total - $left;
+                $pdo->prepare('UPDATE passes SET ' . ($isCredit ? 'balance_cents' : 'entries_left') . ' = ? WHERE id = ?')->execute([$left, $newId]);
+                pass_log($pdo, $newId, null, $isCredit ? -$used : 0, $isCredit ? 0 : -$used, 'adjust', 'vyčerpané ešte pred zapísaním do systému');
+            }
+            if ($until) $pdo->prepare('UPDATE passes SET valid_until = ? WHERE id = ?')->execute([$until, $newId]);
         }
     } elseif (isset($_POST['spend'])) {
         // rýchle odpočítanie jednej lekcie (klientka prišla bez rezervácie)
@@ -233,8 +253,8 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
         <?= $expired ? '<span class="tag">vypršala</span>' : ($empty ? '<span class="tag">vyčerpaná</span>' : ($dl <= 14 ? '<span class="tag warn">čoskoro vyprší</span>' : '<span class="tag ok">platná</span>')) ?>
       </header>
       <div class="big">
-        <?php if ($p['kind'] === 'credit'): ?><b><?= e(reservation_money($left) ?: '0 €') ?></b><span>z <?= e(reservation_money($total)) ?></span>
-        <?php else: ?><b><?= $left ?></b><span>z <?= $total ?> <?= $total === 1 ? 'vstupu' : 'vstupov' ?></span><?php endif; ?>
+        <?php if ($p['kind'] === 'credit'): ?><b><?= e(reservation_money($left) ?: '0 €') ?></b><span>z <?= e(reservation_money($total)) ?><?= $total > $left ? ' · vyčerpané ' . e(reservation_money($total - $left)) : '' ?></span>
+        <?php else: ?><b><?= $left ?></b><span>z <?= $total ?> <?= $total === 1 ? 'vstupu' : 'vstupov' ?><?= $total > $left ? ' · vyčerpané ' . ($total - $left) : '' ?></span><?php endif; ?>
       </div>
       <div class="bar" role="progressbar" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100"><i style="width:<?= $pct ?>%"></i></div>
       <p class="meta">Platná do <b><?= e(date('j. n. Y', strtotime($p['valid_until']))) ?></b><?= !$expired ? ' (' . ($dl === 0 ? 'dnes posledný deň' : 'ešte ' . $dl . ' ' . ($dl === 1 ? 'deň' : ($dl < 5 ? 'dni' : 'dní'))) . ')' : '' ?>
@@ -361,7 +381,7 @@ if ($smsHist): ?>
         <option value="custom">Vlastná permanentka na počet vstupov (napr. 10 vstupov)</option>
         <?php foreach ($groups as $g => $list): ?>
           <optgroup label="<?= e($g) ?>">
-            <?php foreach ($list as $t): ?><option value="<?= e($t['id']) ?>"><?= e($t['name']) ?> · <?= e(reservation_money($t['price'])) ?> (<?= e($t['hint']) ?>)</option><?php endforeach; ?>
+            <?php foreach ($list as $t): ?><option value="<?= e($t['id']) ?>" data-kind="<?= e($t['kind']) ?>" data-total="<?= $t['kind'] === 'credit' ? $t['credit'] / 100 : (int)$t['entries'] ?>"><?= e($t['name']) ?> · <?= e(reservation_money($t['price'])) ?> (<?= e($t['hint']) ?>)</option><?php endforeach; ?>
           </optgroup>
         <?php endforeach; ?>
       </select></label></div>
@@ -372,6 +392,14 @@ if ($smsHist): ?>
         <?php f_text('c_months', 'Platnosť (mesiace)', '3', ['type' => 'number', 'min' => 1, 'max_n' => 24]); ?>
         <?php f_text('c_price', 'Cena € (nepovinné)', '', ['max' => 10, 'placeholder' => 'napr. 80']); ?>
       </div>
+    </div>
+    <div class="used-box" data-used>
+      <p class="note" style="margin:.2rem 0 .8rem">Ak už z nej niečo minula (prepis zo starého systému), napíšte, koľko jej <b>ešte zostáva</b>. Inak nechajte prázdne.</p>
+      <div class="grid">
+        <?php f_text('left', 'Zostáva (€ alebo počet vstupov)', '', ['max' => 10, 'placeholder' => 'prázdne = nová', 'attrs' => 'inputmode="decimal"']); ?>
+        <?php f_text('valid_until', 'Platí do (nepovinné)', '', ['max' => 12, 'placeholder' => 'napr. 31.1.2027']); ?>
+      </div>
+      <p class="used-out" aria-live="polite"></p>
     </div>
     <?php f_select('via', 'Ako zaplatila', ['' => 'Zatiaľ nezaplatené'] + PAY_VIA, 'cash'); ?>
     <?php f_text('start', 'Platí od', date('j.n.Y'), ['max' => 12, 'hint' => 'Platnosť sa počíta od tohto dňa (napr. 1 mesiac = do rovnakého dňa o mesiac).']); ?>

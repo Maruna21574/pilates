@@ -61,14 +61,14 @@ $studioBody = "Nová objednávka darčekovej poukážky\n\n"
     . "Kupujúci: $name\nE-mail: $email\nTelefón: $phone\n"
     . "Súhlas so spracovaním údajov: áno (" . date('j. n. Y H:i') . ")\n\n"
     . "Hotová poukážka na vytlačenie (po prijatí platby):\n$printUrl\n";
-$okStudio = @mail($site['email'], $enc("Poukážka – $what – $name"), $studioBody, [
+$okStudio = app_mail($site['email'], $enc("Poukážka – $what – $name"), $studioBody, [
     'From' => $site['email'], 'Reply-To' => $email, 'Content-Type' => 'text/plain; charset=UTF-8',
 ]);
 
 $clientBody = "Dobrý deň,\n\nďakujeme za objednávku darčekovej poukážky v {$site['name']}:\n\n  $what\n  Kód poukážky: $code\n\n"
     . "Čoskoro sa vám ozveme, dohodneme platbu aj odovzdanie poukážky. Ak niečo potrebujete zmeniť, napíšte nám na {$site['email']} alebo zavolajte na {$site['phone']}.\n\n"
     . "{$site['name']}\n{$site['address']}\n";
-@mail($email, $enc("Objednávka poukážky – {$site['name']}"), $clientBody, [
+app_mail($email, $enc("Objednávka poukážky – {$site['name']}"), $clientBody, [
     'From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8',
 ]);
 

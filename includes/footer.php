@@ -42,7 +42,7 @@
   </div>
   <div class="wrap footer-bottom">
     <span>© <?= date('Y') ?> <?= e($site['name']) ?>, <?= e($site['city']) ?></span>
-    <a href="ochrana-udajov.php">Ochrana osobných údajov</a>
+    <span><a href="ochrana-udajov.php">Ochrana osobných údajov</a> · <a href="cookies.php">Cookies</a></span>
   </div>
 </footer>
 
@@ -52,7 +52,7 @@
 <script>window.OP = <?= json_encode([
     'classes' => array_map(fn($c, $k) => ['id' => $k, 'name' => $c['name'], 'capacity' => $c['capacity'], 'duration' => $c['duration'], 'color' => $c['color'], 'blurb' => $c['blurb'] ?? '',
         'price' => $__online && price_to_cents($c['price'] ?? null) ? reservation_money(price_to_cents($c['price'])) : ''], $classes, array_keys($classes)),
-    'schedule' => $schedule,
+    'schedule' => array_map(fn($s) => ['class' => $s['class'], 'day' => $s['day'], 'time' => $s['time'], 'who' => instructor_name($s['instructor'] ?? '')], $schedule),
     'bookMonths' => $settings['book_months'],
     'taken' => (object)seats_overview(),   // obsadenosť termínov z databázy
     'extra' => $__ov['extra'],             // jednorazové lekcie navyše

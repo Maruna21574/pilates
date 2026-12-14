@@ -13,6 +13,11 @@ $ld = [
     'address' => ['@type' => 'PostalAddress', 'streetAddress' => 'Obežná 2/8563', 'postalCode' => '010 08', 'addressLocality' => 'Žilina', 'addressCountry' => 'SK'],
     'sameAs' => [$site['instagram'], $site['facebook']],
 ];
+
+// adresy bez .php (organicpilates.sk/cennik): upraví odkazy v celej stránke vrátane pätičky a textov z admina; presmerovanie starých adries je v .htaccess
+ob_start(fn(string $html): string => preg_replace_callback(
+    '#\b(href|content)="(https?://[^"/]+/|/)?(index|cvicenia|cennik|rezervacia|o-nas|galeria|kontakt|poukazky|ochrana-udajov|cookies)\.php(?=["?\#])#',
+    fn($m) => $m[1] . '="' . ($m[3] !== 'index' ? $m[2] . $m[3] : ($m[2] !== '' ? $m[2] : './')), $html) ?? $html);
 ?><!doctype html>
 <html lang="sk">
 <head>

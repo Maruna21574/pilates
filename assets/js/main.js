@@ -392,6 +392,7 @@
   const today0 = (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); })();
   const horizonEnd = new Date(today0.getFullYear(), today0.getMonth() + BOOK_MONTHS, 0);   // posledný deň posledného mesiaca
 
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function buildSessions(daysAhead) {
     const out = [], now = new Date();
     for (let i = 0; i < daysAhead; i++) {
@@ -399,7 +400,7 @@
       const wd = d.getDay() === 0 ? 7 : d.getDay();
       const cancelled = new Set(OP.cancelled || []);
       /* pravidelný rozvrh + jednorazové lekcie navyše, bez zrušených termínov */
-      [...OP.schedule.filter(s => s.day === wd), ...(OP.extra || []).filter(x => x.date === iso(d))].forEach(s => {
+      [...(OP.extra || []).filter(x => x.date === iso(d)), ...OP.schedule.filter(s => s.day === wd)].forEach(s => {
         const [hh, mm] = s.time.split(':').map(Number);
         const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm);
         if (start < now) return;
@@ -408,7 +409,7 @@
         if (cancelled.has(key) || out.some(x => x.key === key)) return;
         const cap = +(OP.caps || {})[key] || c.capacity;      // kapacitu návštevník nevidí, len či je lekcia plná
         const taken = Math.min(cap, +(OP.taken || {})[key] || 0);
-        out.push({ key, date: iso(d), d, time: s.time, cls: c, taken, full: taken >= cap });
+        out.push({ key, date: iso(d), d, time: s.time, cls: c, who: s.who || '', taken, full: taken >= cap });
       });
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
@@ -419,7 +420,7 @@
   $$('[data-next]').forEach(nextBox => {
     const free = sessions.filter(s => !s.full).slice(0, 3);
     nextBox.innerHTML = free.map(s => {
-      return `<a class="next-item" href="rezervacia.php?date=${s.date}&class=${s.cls.id}">
+      return `<a class="next-item" href="rezervacia?date=${s.date}&class=${s.cls.id}">
         <span class="when"><b>${DAYS[s.d.getDay()]} ${s.d.getDate()}.${s.d.getMonth() + 1}.</b> ${s.time}</span>
         <span>${s.cls.name}</span><span class="left">${s.cls.capacity === 1 ? 'individuálne' : 'voľné'}</span></a>`;
     }).join('') || '<p style="margin:0">Aktuálne nie sú vypísané termíny.</p>';
@@ -480,7 +481,7 @@
         const full = s.full;      // počet voľných miest sa nezobrazuje, len voľné / obsadené
         return `<div class="session ${full ? 'full' : ''}" style="--c:${s.cls.color};animation-delay:${i * 60}ms">
           <div class="time">${s.time}</div>
-          <div class="info"><b><i></i>${s.cls.name}</b><small>${s.cls.duration} min · ${full ? 'obsadené, môžete sa prihlásiť ako náhradník' : s.cls.capacity === 1 ? 'individuálny tréning' : 'voľné miesta'}</small></div>
+          <div class="info"><b><i></i>${s.cls.name}</b><small>${s.cls.duration} min · ${s.who ? esc(s.who) + ' · ' : ''}${full ? 'obsadené, môžete sa prihlásiť ako náhradník' : s.cls.capacity === 1 ? 'individuálny tréning' : 'voľné miesta'}</small></div>
           <button class="btn btn-sm ${full ? 'btn-ghost-dark' : 'btn-primary'}" data-key="${s.key}">${full ? 'Náhradník' : 'Rezervovať'}</button></div>`;
       }).join('') : '<p class="empty">V tento deň nie sú vypísané žiadne lekcie so zvoleným filtrom.</p>';
     };
@@ -502,7 +503,7 @@
       const end = new Date(2000, 0, 1, hh, mm + s.cls.duration);
       const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       const dayName = DAY_NAMES[s.d.getDay()];
-      $('#bm-s-class').textContent = s.cls.name;
+      $('#bm-s-class').textContent = s.cls.name + (s.who ? ' · ' + s.who : '');
       $('#bm-dot').style.background = s.cls.color;
       $('#bm-s-date').textContent = `${dayName[0].toUpperCase()}${dayName.slice(1)} ${s.d.getDate()}. ${s.d.getMonth() + 1}. ${s.d.getFullYear()}`;
       $('#bm-s-time').textContent = `${s.time} – ${hhmm(end)}`;

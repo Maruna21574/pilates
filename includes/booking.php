@@ -137,6 +137,9 @@ function db_migrate(PDO $pdo): void {
         created_at DATETIME NOT NULL,
         KEY by_phone (to_phone, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if (!$pdo->query("SHOW COLUMNS FROM session_overrides LIKE 'instructor'")->fetch()) {
+        $pdo->exec("ALTER TABLE session_overrides ADD COLUMN instructor VARCHAR(40) NULL");
+    }
     if (!$pdo->query("SHOW COLUMNS FROM reservations LIKE 'offered_at'")->fetch()) {
         $pdo->exec("ALTER TABLE reservations ADD COLUMN offered_at DATETIME NULL");   // náhradníkovi sme ponúkli uvoľnené miesto
     }
@@ -184,16 +187,29 @@ function session_overrides(): array {
     $pdo = db();
     if (!$pdo) return $o;
     try {
-        $r = $pdo->query("SELECT class_id, session_date, session_time, kind, capacity FROM session_overrides
+        $r = $pdo->query("SELECT class_id, session_date, session_time, kind, capacity, instructor FROM session_overrides
             WHERE session_date >= CURDATE() ORDER BY session_date, session_time")->fetchAll();
     } catch (Throwable) { return $o; }
     foreach ($r as $x) {
         $k = session_key($x['class_id'], $x['session_date'], $x['session_time']);
         if ($x['kind'] === 'cancelled') { $o['cancelled'][] = $k; continue; }
-        $o['extra'][] = ['class' => $x['class_id'], 'date' => $x['session_date'], 'time' => $x['session_time']];
+        $o['extra'][] = ['class' => $x['class_id'], 'date' => $x['session_date'], 'time' => $x['session_time'], 'who' => instructor_name($x['instructor'])];
         if ($x['capacity']) $o['caps'][$k] = (int)$x['capacity'];
     }
     return $o;
+}
+
+/** Meno inštruktorky konkrétneho termínu (jednorazová lekcia má vlastnú, inak podľa rozvrhu). */
+function session_instructor(string $class, string $date, string $time): string {
+    global $schedule;
+    if ($pdo = db()) {
+        $st = $pdo->prepare("SELECT instructor FROM session_overrides WHERE class_id = ? AND session_date = ? AND session_time = ? AND kind = 'extra'");
+        $st->execute([$class, $date, $time]);
+        if (($x = $st->fetchColumn()) !== false) return instructor_name((string)$x);
+    }
+    $wd = (int)date('N', strtotime($date));
+    foreach ($schedule as $s) if ($s['class'] === $class && $s['day'] === $wd && $s['time'] === $time) return instructor_name($s['instructor'] ?? '');
+    return '';
 }
 
 /** Existuje takýto termín (v rozvrhu alebo ako jednorazová lekcia) a nie je zrušený? Vráti ['capacity' => n] alebo null. */
@@ -229,7 +245,7 @@ function upcoming_sessions(int $days = 56): array {
     $pdo = db();
     $over = [];
     if ($pdo) {
-        foreach ($pdo->query("SELECT class_id, session_date, session_time, kind, capacity FROM session_overrides WHERE session_date >= CURDATE()")->fetchAll() as $x) {
+        foreach ($pdo->query("SELECT class_id, session_date, session_time, kind, capacity, instructor FROM session_overrides WHERE session_date >= CURDATE()")->fetchAll() as $x) {
             $over[session_key($x['class_id'], $x['session_date'], $x['session_time'])] = $x;
         }
     }
@@ -244,16 +260,49 @@ function upcoming_sessions(int $days = 56): array {
             $k = session_key($s['class'], $date, $s['time']);
             $o = $over[$k] ?? null;
             $out[$k] = ['class' => $s['class'], 'date' => $date, 'time' => $s['time'], 'extra' => false,
-                'cancelled' => $o && $o['kind'] === 'cancelled', 'capacity' => (int)$classes[$s['class']]['capacity']];
+                'cancelled' => $o && $o['kind'] === 'cancelled', 'capacity' => (int)$classes[$s['class']]['capacity'], 'instructor' => $s['instructor'] ?? ''];
         }
     }
     foreach ($over as $k => $o) {
         if ($o['kind'] !== 'extra' || !isset($classes[$o['class_id']]) || $o['session_date'] > $today->modify("+$days day")->format('Y-m-d')) continue;
-        $out[$k] = ['class' => $o['class_id'], 'date' => $o['session_date'], 'time' => $o['session_time'], 'extra' => true,
-            'cancelled' => false, 'capacity' => (int)($o['capacity'] ?: $classes[$o['class_id']]['capacity'])];
+        $out[$k] = ['class' => $o['class_id'], 'date' => $o['session_date'], 'time' => $o['session_time'], 'extra' => !isset($out[$k]),
+            'cancelled' => false, 'capacity' => (int)($o['capacity'] ?: $classes[$o['class_id']]['capacity']), 'instructor' => (string)$o['instructor']];
     }
     uasort($out, fn($a, $b) => [$a['date'], $a['time']] <=> [$b['date'], $b['time']]);
     return array_values($out);
+}
+
+/* ---------- úpravy jedného termínu (admin) ---------- */
+
+/** Je termín v pravidelnom týždennom rozvrhu? */
+function session_in_schedule(string $class, string $date, string $time): bool {
+    global $schedule;
+    $wd = (int)date('N', strtotime($date));
+    foreach ($schedule as $s) if ($s['class'] === $class && $s['day'] === $wd && $s['time'] === $time) return true;
+    return false;
+}
+
+/** Skryje termín z ponuky (rezervácie nerieši): pravidelný označí ako zrušený, lekciu navyše zmaže. */
+function session_hide(PDO $pdo, string $class, string $date, string $time): void {
+    if (session_in_schedule($class, $date, $time)) {
+        $pdo->prepare("INSERT INTO session_overrides (class_id, session_date, session_time, kind) VALUES (?,?,?,'cancelled')
+            ON DUPLICATE KEY UPDATE kind = 'cancelled'")->execute([$class, $date, $time]);
+    } else {
+        $pdo->prepare("DELETE FROM session_overrides WHERE class_id = ? AND session_date = ? AND session_time = ?")->execute([$class, $date, $time]);
+    }
+}
+
+/** Zruší lekciu aj s rezerváciami (klientkam dá vedieť, permanentku vráti). */
+function session_cancel_slot(PDO $pdo, string $class, string $date, string $time): array {
+    session_hide($pdo, $class, $date, $time);
+    return session_cancel_reservations($pdo, $class, $date, $time);
+}
+
+/** Uloží lekciu navyše alebo vlastnú inštruktorku / kapacitu pre jeden termín z rozvrhu. */
+function session_save_extra(PDO $pdo, string $class, string $date, string $time, ?int $capacity, string $instructor): void {
+    $pdo->prepare("INSERT INTO session_overrides (class_id, session_date, session_time, kind, capacity, instructor) VALUES (?,?,?,'extra',?,?)
+        ON DUPLICATE KEY UPDATE kind = 'extra', capacity = VALUES(capacity), instructor = VALUES(instructor)")
+        ->execute([$class, $date, $time, $capacity ?: null, instructor_name($instructor) !== '' ? $instructor : null]);
 }
 
 /* ---------- Stripe ---------- */
@@ -368,7 +417,7 @@ function reservation_notify(array $row, bool $paidNow = false): bool {
         . "\nMeno: {$row['name']}\nE-mail: {$row['email']}\nTelefón: {$row['phone']}\n"
         . "Súhlas so spracovaním údajov: áno ({$row['created_at']})\n";
     if ($overbooked) $studio .= "\nPOZOR: lekcia je po tejto platbe preplnená (platba prišla po vypršaní podržaného miesta). Dohodnite s klientkou iný termín alebo jej platbu vráťte v Stripe.\n";
-    $ok = @mail($site['email'], mail_enc("$kind – $what – {$row['name']}"), $studio, [
+    $ok = app_mail($site['email'], mail_enc("$kind – $what – {$row['name']}"), $studio, [
         'From' => $site['email'], 'Reply-To' => $row['email'], 'Content-Type' => 'text/plain; charset=UTF-8',
     ]);
 
@@ -381,7 +430,7 @@ function reservation_notify(array $row, bool $paidNow = false): bool {
     $client = "Dobrý deň,\n\n$intro\n\n  $what\n\n"
         . "Ak potrebujete niečo zmeniť alebo rezerváciu zrušiť, napíšte nám na {$site['email']} alebo zavolajte na {$site['phone']}.\n\n"
         . "{$site['name']}\n{$site['address']}\n";
-    @mail($row['email'], mail_enc("Rezervácia – {$site['name']}"), $client, [
+    app_mail($row['email'], mail_enc("Rezervácia – {$site['name']}"), $client, [
         'From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8',
     ]);
     return $ok;
@@ -401,7 +450,7 @@ function reservation_cancel_notify(array $row): array {
             . "Ospravedlňujeme sa za nepríjemnosť. Nový termín si môžete vybrať na " . base_url() . "/rezervacia.php\n"
             . "alebo nám napíšte na {$site['email']} či zavolajte na {$site['phone']}.\n\n"
             . "{$site['name']}\n{$site['address']}\n";
-        $mail = @mail($row['email'], mail_enc("Zrušená lekcia – {$site['name']}"), $body, [
+        $mail = app_mail($row['email'], mail_enc("Zrušená lekcia – {$site['name']}"), $body, [
             'From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8',
         ]);
     }
@@ -455,7 +504,7 @@ function waitlist_offer(PDO $pdo, string $class, string $date, string $time): ?a
             $body = "Dobrý deň,\n\nuvoľnilo sa miesto na lekcii, na ktorú ste sa zapísali ako náhradník:\n\n  $what\n\n"
                 . "Ak ho chcete, dajte nám čím skôr vedieť na {$site['email']} alebo na {$site['phone']} a miesto vám potvrdíme.\n\n"
                 . "{$site['name']}\n{$site['address']}\n";
-            $mail = @mail($r['email'], mail_enc("Uvoľnilo sa miesto – {$site['name']}"), $body, ['From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8']);
+            $mail = app_mail($r['email'], mail_enc("Uvoľnilo sa miesto – {$site['name']}"), $body, ['From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8']);
         }
         $sms = sms_to_client((string)$r['phone'], sms_text('offer', $r));
         return ['name' => (string)$r['name'], 'mail' => $mail, 'sms' => $sms];

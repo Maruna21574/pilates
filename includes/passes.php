@@ -13,13 +13,27 @@ declare(strict_types=1);
  * Permanentky sú neprenosné a časovo obmedzené (valid_until).
  */
 
-/** Do ktorej skupiny sadzieb patrí cvičenie (kľúč v rates). null = kredit sa naň nedá použiť. */
+/**
+ * Do ktorej skupiny sadzieb kreditovej permanentky patrí cvičenie. null = kredit sa naň nedá použiť.
+ * Nastavuje sa v admine pri cvičení; bez nastavenia: reformer → reformer, Vital a Ladder Barrel nie, ostatné ako podložky.
+ */
 function class_rate_group(string $classId): ?string {
+    global $classes;
+    $set = $classes[$classId]['pass_credit'] ?? '';
+    if ($set !== '') return $set === 'none' ? null : $set;
     return match ($classId) {
         'reformer' => 'reformer',
-        'podlozky', 'barre', 'tehulky' => 'mat',
-        default => null,
+        'vital', 'ladder' => null,
+        default => 'mat',
     };
+}
+
+/** Ktoré vstupové permanentky platia na cvičenie: 'vital' (Vital Pilates) a/alebo 'individual'. */
+function class_entry_groups(string $classId): array {
+    global $classes;
+    $set = $classes[$classId]['pass_entries'] ?? null;
+    if (is_array($set)) return $set;
+    return match ($classId) { 'vital' => ['vital'], 'ladder' => ['individual'], default => [] };
 }
 
 /** Suma v eurách pre zobrazenie: 38 → „38 €“, 9,5 → „9,50 €“. */
@@ -189,8 +203,9 @@ function pass_cost(array $pass, string $classId): ?array {
         $rates = json_decode((string)$pass['rates'], true) ?: [];
         return $g !== null && !empty($rates[$g]) ? ['cents' => (int)$rates[$g], 'entries' => 0] : null;
     }
-    $classes = json_decode((string)$pass['classes'], true) ?: [];
-    return in_array($classId, $classes, true) ? ['cents' => 0, 'entries' => 1] : null;
+    if ($pass['type_id'] === 'custom') return ['cents' => 0, 'entries' => 1];   // vlastná permanentka platí na všetky lekcie, aj neskôr pridané
+    $group = str_starts_with((string)$pass['type_id'], 'vital') ? 'vital' : 'individual';
+    return in_array($group, class_entry_groups($classId), true) ? ['cents' => 0, 'entries' => 1] : null;
 }
 
 /**

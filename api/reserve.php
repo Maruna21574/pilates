@@ -53,14 +53,14 @@ if ($pdo === null) {
         . "Služba: {$cls['name']}\nTermín: $when ({$cls['duration']} min)\n\n"
         . "Meno: $name\nE-mail: $email\nTelefón: $phone\n"
         . "Súhlas so spracovaním údajov: áno (" . date('j. n. Y H:i') . ")\n";
-    $okStudio = @mail($site['email'], mail_enc("Rezervácia – $what – $name"), $studioBody, [
+    $okStudio = app_mail($site['email'], mail_enc("Rezervácia – $what – $name"), $studioBody, [
         'From' => $site['email'], 'Reply-To' => $email, 'Content-Type' => 'text/plain; charset=UTF-8',
     ]);
     $clientBody = "Dobrý deň,\n\nďakujeme za záujem o lekciu v {$site['name']}. Prijali sme vašu žiadosť o rezerváciu:\n\n"
         . "  $what\n\n"
         . "Termín vám štúdio potvrdí e-mailom alebo telefonicky. Ak potrebujete niečo zmeniť, napíšte nám na {$site['email']} alebo zavolajte na {$site['phone']}.\n\n"
         . "{$site['name']}\n{$site['address']}\n";
-    @mail($email, mail_enc("Žiadosť o rezerváciu – {$site['name']}"), $clientBody, [
+    app_mail($email, mail_enc("Žiadosť o rezerváciu – {$site['name']}"), $clientBody, [
         'From' => $site['email'], 'Content-Type' => 'text/plain; charset=UTF-8',
     ]);
     $okStudio

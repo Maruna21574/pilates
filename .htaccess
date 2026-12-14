@@ -1,4 +1,4 @@
-Options -Indexes
+# Options -Indexes  (server organicpilates.sk ho nepovoľuje – spôsobí chybu 500)
 DirectoryIndex index.php
 ErrorDocument 404 /404.php
 
@@ -8,6 +8,14 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule ^([^/.]+)/?$ $1.php [L]
+
+# staré adresy s .php presmeruje na čisté (len pri zobrazení stránky, odosielanie formulárov sa nemení)
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s(/(?:[^?\s]*/)?)index\.php[\s?]
+RewriteRule ^index\.php$ %1 [R=301,L]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s(/[^?\s]*)\.php[\s?]
+RewriteRule ^(cvicenia|cennik|rezervacia|o-nas|galeria|kontakt|poukazky|ochrana-udajov|cookies)\.php$ %1 [R=301,L]
 
 # Ochrana interných súborov
 RewriteRule ^(includes|img|data)/ - [F]

@@ -17,6 +17,25 @@
       [...tr.children].forEach((td, i) => { if (heads[i] && !td.dataset.label) td.dataset.label = heads[i]; });
     });
   });
+  /* pridanie permanentky: priebežne ukáže, koľko je z nej vyčerpané */
+  const usedInfo = e => {
+    const form = e.target.closest("form"), box = form?.querySelector("[data-used]"); if (!box) return;
+    const opt = form.querySelector('select[name="type"]').selectedOptions[0];
+    const custom = opt.value === "custom";
+    const total = custom ? +form.querySelector('[name="c_entries"]').value : +opt.dataset.total;
+    const credit = opt.dataset.kind === "credit";
+    const raw = form.querySelector('[name="left"]').value.replace("€", "").replace(",", ".").trim();
+    const num = n => (Math.round(n * 100) / 100).toLocaleString("sk-SK") + (credit ? " €" : "");
+    const out = box.querySelector(".used-out"), left = Number(raw);
+    out.classList.remove("bad");
+    if (!total) out.textContent = "";
+    else if (raw === "") out.textContent = "Celá permanentka: " + num(total) + (credit ? "" : " vstupov");
+    else if (!(left >= 0 && left <= total)) { out.textContent = "Zostatok musí byť od 0 po " + num(total) + "."; out.classList.add("bad"); }
+    else out.textContent = "Vyčerpané: " + num(total - left) + " · zostáva: " + num(left) + " z " + num(total);
+  };
+  document.addEventListener("input", usedInfo);
+  document.addEventListener("change", usedInfo);
+
   /* počítadlo znakov a SMS pri textovom poli s data-count */
   document.addEventListener("input", e => {
     const t = e.target.closest("textarea[data-count]"); if (!t) return;

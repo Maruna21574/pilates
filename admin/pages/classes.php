@@ -1,5 +1,6 @@
 <?php
 defined('ADMIN') or exit;
+require_once __DIR__ . '/../../includes/booking.php';
 
 /** Prečíta jeden riadok formulára cvičenia. */
 function read_class_row(array $r, array $prev): array {
@@ -16,6 +17,8 @@ function read_class_row(array $r, array $prev): array {
         'color' => preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#4a7c77',
         'for' => in_lines($r['for'] ?? '', 8, 140), 'images' => $img !== '' ? [$img] : [], 'video' => $videoOk ? $video : null,
         'pos' => ($px === 50 && $py === 50) ? '' : "{$px}% {$py}%", 'price' => in_line($r['price'] ?? '', 40),
+        'pass_credit' => in_array($r['pass_credit'] ?? '', ['mat', 'reformer', 'none'], true) ? $r['pass_credit'] : 'mat',
+        'pass_entries' => array_values(array_filter(['vital', 'individual'], fn($g) => !empty($r["pass_$g"]))),
     ];
 }
 
@@ -73,6 +76,16 @@ function class_item(string $n, array $c, array $videoOpts): void {
         <?php f_text("c[$n][duration]", 'Dĺžka lekcie (minúty)', (string)($c['duration'] ?? 55), ['type' => 'number', 'min' => 5, 'max_n' => 240]); ?>
         <?php f_text("c[$n][price]", 'Cena', (string)($c['price'] ?? ''), ['max' => 40, 'placeholder' => 'napr. 12 €', 'hint' => 'Zobrazí sa v cenníku. Ceny sa dajú upraviť aj hromadne v časti Ceny.']); ?>
         <div class="fld"><label><span>Farba v rezervácii</span><input type="color" name="c[<?= e($n) ?>][color]" value="<?= e((string)($c['color'] ?? '#4a7c77')) ?>"></label></div>
+        <?php $cid = (string)($c['id'] ?? '');
+          $credit = $cid === '' ? 'mat' : (class_rate_group($cid) ?? 'none');
+          $entries = $cid === '' ? [] : class_entry_groups($cid); ?>
+        <?php f_select("c[$n][pass_credit]", 'Kreditová permanentka: koľko sa odpočíta',
+            ['mat' => 'Sadzba „podložky / barre“', 'reformer' => 'Sadzba „reformer“', 'none' => 'Neodpočíta sa (kredit na toto cvičenie neplatí)'], $credit,
+            ['class' => 'full', 'hint' => 'Sumy sadzieb sa menia v časti Permanentky a ceny.']); ?>
+        <div class="fld full"><span class="lbl">Vstupové permanentky, ktoré na toto cvičenie platia (odpočíta sa 1 vstup)</span>
+          <?php f_check("c[$n][pass_vital]", 'Vital Pilates', in_array('vital', $entries, true)); ?>
+          <?php f_check("c[$n][pass_individual]", 'Individuálne cvičenie', in_array('individual', $entries, true)); ?>
+          <small>Vlastná permanentka na počet vstupov platí vždy na všetky cvičenia.</small></div>
         <?php f_image("c[$n][image]", 'Hlavná fotka', (string)($c['images'][0] ?? ''), ['class' => 'full']); ?>
         <div class="fld"><span class="lbl">Výrez fotky (kde je hlavný záber)</span>
           <div class="row2"><div class="suffix" data-s="% zľava"><input type="number" name="c[<?= e($n) ?>][px]" value="<?= e($pos[0]) ?>" min="0" max="100" aria-label="Vodorovne"></div><div class="suffix" data-s="% zhora"><input type="number" name="c[<?= e($n) ?>][py]" value="<?= e($pos[1]) ?>" min="0" max="100" aria-label="Zvisle"></div></div>

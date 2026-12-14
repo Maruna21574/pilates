@@ -10,6 +10,12 @@ $payLabels = PAY_VIA;
 // zobrazenie: dnes (predvolené) / nadchádzajúce / minulé
 $show = in_array($_GET['show'] ?? '', ['upcoming', 'past'], true) ? (string)$_GET['show'] : 'today';
 $self = admin_url('reservations', $show === 'today' ? [] : ['show' => $show]);
+// preklik na jednu lekciu (z prehľadu alebo z termínov)
+$one = array_pad(explode('|', (string)($_GET['slot'] ?? ''), 3), 3, '');
+if (preg_match('/^[a-z0-9-]{1,40}\|\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}$/', implode('|', $one))) {
+    $show = 'slot';
+    $self = admin_url('reservations', ['slot' => implode('|', $one)]);
+} else $one = null;
 
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -43,6 +49,19 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $sms = $r && sms_to_client((string)$r['phone'], sms_text('confirm', $r));
             flash('Náhradník má potvrdené miesto.' . ($sent || $sms ? ' Potvrdenie sme poslali' . ($sent ? ' e-mailom' : '') . ($sent && $sms ? ' a' : '') . ($sms ? ' SMS' : '') . '.' : ' Nepodarilo sa odoslať e-mail ani SMS (alebo chýbajú kontakty), dajte klientke vedieť telefonicky.'));
         }
+    } elseif (isset($_POST['pay_bulk'])) {
+        // odpočítanie z permanentky všetkým označeným naraz
+        $done = 0; $errors = [];
+        $q = $pdo->prepare("SELECT * FROM reservations WHERE id = ? AND status = 'on_site' AND paid_at IS NULL");
+        foreach (array_slice(array_unique(array_map('intval', (array)($_POST['ids'] ?? []))), 0, 80) as $rid) {
+            $q->execute([$rid]);
+            if (!($r = $q->fetch())) continue;
+            $err = pass_charge_reservation($pdo, $r);
+            if ($err) $errors[] = $r['name'] . ': ' . $err;
+            else { $pdo->prepare('UPDATE reservations SET attended = 1 WHERE id = ?')->execute([$rid]); $done++; }
+        }
+        if (!$done && !$errors) flash('Nikto nie je označený.', 'warn');
+        else flash("Odpočítané z permanentky: $done." . ($errors ? ' Nepodarilo sa: ' . implode(' · ', $errors) : ''), $errors ? 'warn' : 'ok');
     } elseif (isset($_POST['sms'])) {
         // ručná SMS jednej klientke
         $q = $pdo->prepare('SELECT name, phone FROM reservations WHERE id = ?');
@@ -132,7 +151,11 @@ $where = match ($show) {
     'upcoming' => "session_date > CURDATE() AND status NOT IN ('expired','pending') ORDER BY session_date, session_time, class_id, id LIMIT 600",
     default => "session_date = CURDATE() AND status NOT IN ('expired','pending') ORDER BY session_time, class_id, id",
 };
-$rows = $pdo->query("SELECT * FROM reservations WHERE $where")->fetchAll();
+if ($one) {
+    $st = $pdo->prepare("SELECT * FROM reservations WHERE class_id = ? AND session_date = ? AND session_time = ? AND status NOT IN ('expired','pending') ORDER BY id");
+    $st->execute($one);
+    $rows = $st->fetchAll();
+} else $rows = $pdo->query("SELECT * FROM reservations WHERE $where")->fetchAll();
 $tabCounts = $pdo->query("SELECT SUM(session_date = CURDATE()) t, SUM(session_date > CURDATE()) u FROM reservations WHERE status IN ('on_site','paid','waitlist')")->fetch();
 
 $groups = [];
@@ -149,6 +172,7 @@ $smsOn = sms_enabled();
 ?>
 <section class="card">
   <div class="tabs">
+    <?php if ($one): ?><span class="btn primary">Vybraná lekcia</span><?php endif; ?>
     <a class="btn<?= $show === 'today' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations')) ?>">Dnes <span class="cnt"><?= (int)$tabCounts['t'] ?></span></a>
     <a class="btn<?= $show === 'upcoming' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations', ['show' => 'upcoming'])) ?>">Nadchádzajúce <span class="cnt"><?= (int)$tabCounts['u'] ?></span></a>
     <a class="btn<?= $show === 'past' ? ' primary' : ' ghost' ?>" href="<?= e(admin_url('reservations', ['show' => 'past'])) ?>">Minulé</a>
@@ -174,7 +198,7 @@ $smsOn = sms_enabled();
 <?php endif; ?>
 
 <?php if (!$groups): ?>
-<section class="card"><p style="margin:0"><?= $show === 'today' ? 'Na dnes nie je nikto prihlásený. Ďalšie dni nájdete v „Nadchádzajúce“.' : 'Zatiaľ tu nie sú žiadne rezervácie.' ?></p></section>
+<section class="card"><p style="margin:0"><?= $show === 'slot' ? 'Na túto lekciu zatiaľ nie je nikto prihlásený.' : ($show === 'today' ? 'Na dnes nie je nikto prihlásený. Ďalšie dni nájdete v „Nadchádzajúce“.' : 'Zatiaľ tu nie sú žiadne rezervácie.') ?></p></section>
 <?php endif; ?>
 
 <?php foreach ($groups as $key => $list):
@@ -186,7 +210,7 @@ $smsOn = sms_enabled();
 <section class="card sess">
   <header class="sess-h">
     <div><b><?= e($time) ?></b> <span class="sess-name" style="--c:<?= e($classes[$cid]['color'] ?? '#5a8a84') ?>"><?= e($classes[$cid]['name'] ?? $cid) ?></span>
-      <small><?= e($days[(int)date('N', $ts)]) ?> <?= e(date('j. n. Y', $ts)) ?></small></div>
+      <small><?= e($days[(int)date('N', $ts)]) ?> <?= e(date('j. n. Y', $ts)) ?><?= ($who = session_instructor($cid, $date, $time)) !== '' ? ' · ' . e($who) : '' ?></small></div>
     <div><span class="tag wood"><?= $active ?> / <?= $cap ?> miest</span><?php if ($came): ?> <span class="tag">prišlo <?= $came ?></span><?php endif; ?>
       <?php if ($smsOn && $show !== 'past'):
         $waitN = count(array_filter($list, fn($r) => $r['status'] === 'waitlist')); ?>
@@ -195,6 +219,17 @@ $smsOn = sms_enabled();
           data-sms-text="<?= e('Organic Pilates: ' . ($classes[$cid]['name'] ?? $cid) . ' ' . date('j.n.', $ts) . ' ' . ltrim($time, '0') . ' – ') ?>">✉ SMS lekcii</button>
       <?php endif; ?></div>
   </header>
+  <?php $bulk = 'bulk' . md5($key);
+  $eligible = [];
+  foreach ($list as $r) {
+      if ($r['status'] === 'on_site' && $r['paid_at'] === null && $r['client_id'] && pass_find($pdo, (int)$r['client_id'], $r['class_id'], $r['session_date'])) $eligible[$r['id']] = true;
+  }
+  if ($eligible): ?>
+  <form method="post" action="<?= e($self) ?>" id="<?= $bulk ?>" class="bulkbar"><?= csrf_field() ?>
+    <span>Označené klientky majú platnú permanentku (<?= count($eligible) ?>).</span>
+    <button class="btn sm primary" type="submit" name="pay_bulk" value="1" data-confirm="Odpočítať lekciu z permanentky všetkým označeným?">✓ Odpočítať označeným</button>
+  </form>
+  <?php endif; ?>
   <div class="rlist">
   <?php foreach ($list as $r):
     $state = $r['status'];
@@ -204,6 +239,7 @@ $smsOn = sms_enabled();
     $bal = $r['client_id'] ? client_balance($pdo, (int)$r['client_id']) : null; ?>
     <div class="rrow<?= in_array($state, ['cancelled', 'refunded'], true) ? ' dim' : '' ?>">
       <div class="who">
+        <?php if (isset($eligible[$r['id']])): ?><input type="checkbox" class="pick" form="<?= $bulk ?>" name="ids[]" value="<?= (int)$r['id'] ?>" checked aria-label="Odpočítať – <?= e($r['name']) ?>"><?php endif; ?>
         <?php if ($r['client_id']): ?><a href="<?= e(admin_url('client', ['id' => (int)$r['client_id']])) ?>"><b><?= e($r['name']) ?></b></a><?php else: ?><b><?= e($r['name']) ?></b><?php endif; ?>
         <?php if ($state !== 'on_site'): ?><span class="tag<?= $state === 'waitlist' ? ' wood' : '' ?>"><?= e($labels[$state] ?? $state) ?></span><?php endif; ?>
         <?php if ($state === 'waitlist' && !empty($r['offered_at'])): ?><span class="tag ok">miesto ponúknuté <?= e(date('j.n. H:i', strtotime((string)$r['offered_at']))) ?></span><?php endif; ?>

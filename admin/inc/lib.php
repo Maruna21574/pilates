@@ -158,6 +158,7 @@ function slugify(string $s): string {
 const ADMIN_NAV = [
     ['Prehľad', [['home', 'Prehľad', 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z']]],
     ['Rezervácie', [
+        ['calendar',     'Týždenný kalendár',   'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 3v4M16 3v4M9 14h2M13 14h2'],
         ['reservations', 'Rezervácie a platby', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 15l2 2 4-4'],
         ['sessions',     'Termíny lekcií',      'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'],
         ['passtypes',    'Permanentky a ceny',  'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
@@ -199,7 +200,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <title><?= e($title) ?> | Admin – <?= e($site['name']) ?></title>
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="stylesheet" href="../assets/css/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=11">
 </head>
 <body class="admin">
 <div class="shell">
@@ -232,7 +233,7 @@ function admin_foot(): void { ?>
     </main>
   </div>
 </div>
-<script src="admin.js?v=5" defer data-csrf="<?= e(csrf_token()) ?>"></script>
+<script src="admin.js?v=6" defer data-csrf="<?= e(csrf_token()) ?>"></script>
 </body>
 </html>
 <?php }
@@ -331,7 +332,7 @@ function reset_content(string $key, string $msg = 'Obnovené pôvodné hodnoty.'
 function classes_as_list(array $classes): array {
     $out = [];
     foreach ($classes as $id => $c) {
-        $out[] = ['id' => $id, 'name' => $c['name'], 'short' => $c['short'] ?? '', 'blurb' => $c['blurb'] ?? '', 'tag' => $c['tag'] ?? '', 'lead' => $c['lead'] ?? '', 'text' => $c['text'] ?? '',
+        $out[] = array_intersect_key($c, ['pass_credit' => 1, 'pass_entries' => 1]) + ['id' => $id, 'name' => $c['name'], 'short' => $c['short'] ?? '', 'blurb' => $c['blurb'] ?? '', 'tag' => $c['tag'] ?? '', 'lead' => $c['lead'] ?? '', 'text' => $c['text'] ?? '',
                   'equipment' => $c['equipment'] ?? '', 'capacity' => (int)$c['capacity'], 'duration' => (int)$c['duration'], 'color' => $c['color'] ?? '#4a7c77',
                   'for' => $c['for'] ?? [], 'images' => $c['images'] ?? [], 'video' => $c['video'] ?? null, 'pos' => $c['pos'] ?? '', 'price' => $c['price'] ?? ''];
     }

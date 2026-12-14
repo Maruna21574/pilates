@@ -37,7 +37,7 @@ $headers = [
     'Reply-To' => $email,
     'Content-Type' => 'text/plain; charset=UTF-8',
 ];
-$ok = @mail($site['email'], $subject, $body, $headers);
+$ok = app_mail($site['email'], $subject, $body, $headers);
 
 $ok ? out(true, 'Ďakujeme, správa bola odoslaná. Ozveme sa vám.')
     : out(false, 'Správu sa nepodarilo odoslať. Skúste to prosím neskôr alebo nám zavolajte.', 500);

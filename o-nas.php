@@ -74,6 +74,6 @@ page_hero('O nás', 'Štúdio <span class="script" style="font-size:1.15em">zdra
 </dialog>
 <?php endforeach; ?>
 
-<?php reserve_banner('Prídite si to <span class="script">vyskúšať</span>'); ?>
+<?php reserve_banner('Príďte si to <span class="script">vyskúšať</span>'); ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
