@@ -17,7 +17,6 @@ $checks[] = [!$noPrice ? 'ok' : 'warn', !$noPrice ? 'Všetky služby majú cenu.
 $checks[] = [!isset($ov['schedule']) ? 'warn' : 'ok', !isset($ov['schedule']) ? 'Rozvrh je zatiaľ ukážkový. Zadajte skutočný rozvrh lekcií.' : 'Rozvrh je nastavený.', admin_url('schedule')];
 $checks[] = [$placeholderReviews === 0 ? 'ok' : 'warn', $placeholderReviews === 0 ? 'Recenzie sú vyplnené.' : $placeholderReviews . ' recenzií je zástupných. Vložte skutočné (so súhlasom autorov) alebo ich odstráňte.', admin_url('reviews')];
 $checks[] = [$placeholderTeam === 0 ? 'ok' : 'warn', $placeholderTeam === 0 ? 'Tím je vyplnený.' : 'V tíme je zástupná osoba. Doplňte meno alebo ju odstráňte.', admin_url('team')];
-$checks[] = ['warn', 'Stránka Ochrana osobných údajov obsahuje polia označené [doplniť] (obchodné meno, IČO, doby uchovávania). Upravte súbor ochrana-udajov.php.', null];
 if ($announcement) $checks[] = ['ok', 'Oznam hore je zapnutý: „' . mb_substr($announcement['text'], 0, 80) . '“', admin_url('announce')];
 
 // dnešný prehľad z databázy rezervácií a permanentiek
