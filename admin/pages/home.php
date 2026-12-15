@@ -26,6 +26,12 @@ $pdo = db();
 $today = [];
 $expiring = [];
 if ($pdo) {
+    try {
+        $newReq = (int)$pdo->query("SELECT COUNT(*) FROM lesson_requests WHERE status = 'new'")->fetchColumn();
+        if ($newReq > 0) array_unshift($checks, ['warn', $newReq . ' nevybavených žiadostí o individuálnu hodinu.', admin_url('requests')]);
+    } catch (Throwable) {}
+}
+if ($pdo) {
     $cnt = [];
     foreach ($pdo->query("SELECT class_id, session_time, status, COUNT(*) n, SUM(attended) a, SUM(paid_at IS NOT NULL OR status = 'paid') p FROM reservations
         WHERE session_date = CURDATE() AND status IN ('on_site','paid','waitlist') GROUP BY class_id, session_time, status")->fetchAll() as $c) {

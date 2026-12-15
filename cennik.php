@@ -83,6 +83,33 @@ function service_card(string $id, array $item, string $href, string $btn): void 
     </div>
     <?php endif; ?>
 
+    <?php $offers = offers_get(); if ($offers): ?>
+    <div class="offers reveal">
+      <div class="offers-head">
+        <h2><?= e($offers['title']) ?></h2>
+        <?php if ($offers['note'] !== ''): ?><span class="offers-note"><?= e($offers['note']) ?></span><?php endif; ?>
+      </div>
+      <div class="offers-grid">
+        <?php foreach ($offers['items'] as $it): ?>
+        <div class="offer">
+          <h3><?= e($it['name']) ?></h3>
+          <?php if ($it['text'] !== ''): ?><p><?= e($it['text']) ?></p><?php endif; ?>
+          <?php if ($it['price'] !== ''): ?><div class="offer-price"><b><?= e($it['price']) ?></b><?php if ($it['old'] !== ''): ?> <s><?= e($it['old']) ?></s><?php endif; ?></div><?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php if ($offers['button_text'] !== '' && $offers['button_url'] !== ''): ?><a class="btn btn-sm offers-btn" href="<?= e($offers['button_url']) ?>"><?= e($offers['button_text']) ?></a><?php endif; ?>
+    </div>
+    <?php endif; ?>
+
+    <div class="pass pass-gift reveal">
+      <div>
+        <h3>Súkromná lekcia pre vašu skupinu</h3>
+        <p>Pre firmu, partiu kamarátov aj rodinu pripravíme lekciu na mieru, v termíne, ktorý vám vyhovuje.</p>
+      </div>
+      <a class="btn btn-primary btn-sm" href="kontakt.php">Rezervovať</a>
+    </div>
+
     <div class="pass pass-gift reveal">
       <div>
         <h3>Darčekové poukážky</h3>

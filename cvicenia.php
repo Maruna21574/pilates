@@ -58,7 +58,7 @@ function class_media(array $c, string $alt): void {
 <section class="section no-deco divided">
   <div class="wrap split flip-m">
     <div class="split-media reveal reveal-left">
-      <?php class_media(['images' => $individual['images'], 'name' => $individual['name']], 'Individuálna lekcia pilatesu'); ?>
+      <?php class_media(['images' => $individual['images'], 'video' => $individual['video'] ?? null, 'name' => $individual['name']], 'Individuálna lekcia pilatesu'); ?>
     </div>
     <div class="reveal reveal-right" id="individualne">
       <span class="eyebrow"><?= e($individual['tag']) ?></span>

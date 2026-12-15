@@ -332,3 +332,18 @@ details[open] > summary.plus::before { content: "−"; }
 .ml-dialog::backdrop { background: rgba(31, 59, 56, .55); }
 .ml .actions { display: flex; position: static; background: none; padding-inline: 0; }
 .ml .actions input[type="email"] { width: auto; flex: 0 1 280px; }
+
+/* výber fotky / videa v okne s náhľadmi */
+.pk-pick { align-self: flex-start; }
+.pk-name { color: var(--muted); overflow-wrap: anywhere; }
+.gal-dialog { width: min(900px, calc(100% - 1rem)); max-height: 90vh; border: 0; border-radius: 16px; padding: 0; }
+.gal-dialog::backdrop { background: rgba(31, 59, 56, .55); }
+.gal-head { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1rem; position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--t100); z-index: 1; }
+.gal-body { padding: .5rem 1rem 1rem; }
+.gal-body h4 { margin: 1rem 0 .4rem; }
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6rem; }
+.gal-item { display: flex; flex-direction: column; gap: .3rem; padding: .35rem; border: 2px solid var(--t100); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; }
+.gal-item:hover { border-color: var(--t400, var(--t600)); }
+.gal-item.on { border-color: var(--t700); background: var(--t100); }
+.gal-item img, .gal-none { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--t100); display: grid; place-items: center; }
+.gal-item small { font-size: .72rem; overflow-wrap: anywhere; color: var(--muted); }

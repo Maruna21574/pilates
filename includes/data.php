@@ -296,14 +296,6 @@ $price_tables = [
         ['8 vstupov / 2 mesiace', '192 €', '168 € (21,– vstup)'],
         ['16 vstupov / 3 mesiace', '384 €', '320 € (20,– vstup)'],
      ]],
-    ['title' => 'Individuálne cvičenie: 4 osoby',
-     'head'  => ['Vstup / platnosť', 'Cena', 'Cena s permanentkou'],
-     'rows'  => [
-        ['Jednorazový za osobu', '23 €', '–'],
-        ['4 vstupy / 1 mesiac', '92 €', '80 € (20,– vstup)'],
-        ['8 vstupov / 2 mesiace', '184 €', '152 € (19,– vstup)'],
-        ['16 vstupov / 3 mesiace', '368 €', '288 € (18,– vstup)'],
-     ]],
 ];
 
 /** Kategórie fotiek v galérii. */
@@ -324,7 +316,7 @@ function gallery_default(): array {
 }
 
 /** Ostatné nastavenia. `pass_price` je cena permanentky/balíka (text, napr. „45 €“). */
-$settings = ['voucher_validity_months' => 12, 'book_months' => 12, 'google_reviews_url' => null, 'pass_price' => ''];
+$settings = ['voucher_validity_months' => 12, 'book_weeks' => 52, 'google_reviews_url' => null, 'pass_price' => ''];
 
 /**
  * Upraviteľné texty webu. Admin panel (Texty stránok) ich zobrazí podľa tohto zoznamu;
@@ -352,7 +344,7 @@ $text_defs = [
     'book_lead'         => ['g' => 'Ostatné stránky', 'l' => 'Rezervácia – úvodný text', 't' => 'area', 'd' => 'Skupiny sú malé, preto sa miesta rýchlo plnia. Ak je lekcia obsadená, môžete sa prihlásiť ako náhradník.'],
     'price_lead'        => ['g' => 'Ostatné stránky', 'l' => 'Cenník – úvodný text', 't' => 'area', 'd' => 'Vyberte si službu a pozrite si, čo obsahuje a koľko stojí.'],
     'pass_title'        => ['g' => 'Ostatné stránky', 'l' => 'Cenník – permanentky: nadpis', 't' => 'line', 'd' => 'Permanentky a balíky'],
-    'pass_text'         => ['g' => 'Ostatné stránky', 'l' => 'Cenník – permanentky: text', 't' => 'area', 'd' => 'Viac vstupov za výhodnejšiu cenu. Ceny tabuliek upravíte v Ceny.'],
+    'pass_text'         => ['g' => 'Ostatné stránky', 'l' => 'Cenník – permanentky: text', 't' => 'area', 'd' => 'Viac vstupov za výhodnejšiu cenu.'],
     'price_valid'       => ['g' => 'Ostatné stránky', 'l' => 'Cenník – platnosť', 't' => 'line', 'd' => 'Platný od 1. 5. 2026'],
     'price_note'        => ['g' => 'Ostatné stránky', 'l' => 'Cenník – poznámka pod tabuľkami', 't' => 'area', 'd' => 'Dĺžka cvičenia (lekcie) je 50 min. Všetky permanentky sú neprenosné a časovo obmedzené.'],
     'gift_lead'         => ['g' => 'Ostatné stránky', 'l' => 'Poukážky – úvodný text', 't' => 'area', 'd' => 'Darčeková poukážka na lekcie pilatesu. Obdarovaná osoba si cvičenie aj termín vyberie sama.'],

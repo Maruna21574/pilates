@@ -961,3 +961,21 @@ dialog { overscroll-behavior: contain; }
 .ptable tbody tr:hover { background: var(--t50); }
 .ptables-note { margin: 1.4rem 0 0; padding: 1rem 1.3rem; border-radius: 16px; background: var(--t50); color: var(--t800); font-size: .95rem; }
 @media (max-width: 820px) { .ptables-grid { grid-template-columns: minmax(0, 1fr); } .ptable { padding: 1.2rem 1rem 1rem; } }
+
+.team-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.ind-form { display: grid; gap: .9rem; margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid rgba(0,0,0,.1); }
+.ind-form[hidden] { display: none; }
+.ind-form h4, .ind-form p { margin: 0; }
+
+/* špeciálne balíky v cenníku */
+.offers { margin-top: 1.6rem; padding: 2rem; border-radius: 22px; color: #fff; background: var(--grad-deep, #1f3b38); box-shadow: var(--shadow); }
+.offers-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .6rem 1.5rem; }
+.offers-head h2 { margin: 0; color: #fff; }
+.offers-note { color: #e3c49c; font-size: .9rem; }
+.offers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1.4rem; }
+.offer { padding: 1.4rem; border-radius: 16px; background: rgba(255,255,255,.09); }
+.offer h3 { margin: 0 0 .5rem; color: #fff; }
+.offer p { margin: 0 0 1rem; color: rgba(255,255,255,.82); font-size: .95rem; }
+.offer-price b { font-size: 1.9rem; font-weight: 500; }
+.offer-price s { margin-left: .4rem; color: rgba(255,255,255,.55); }
+.offers-btn { margin-top: 1.4rem; background: #fff; color: var(--t800, #1f3b38); }

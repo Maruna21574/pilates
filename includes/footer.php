@@ -53,7 +53,7 @@
     'classes' => array_map(fn($c, $k) => ['id' => $k, 'name' => $c['name'], 'capacity' => $c['capacity'], 'duration' => $c['duration'], 'color' => $c['color'], 'blurb' => $c['blurb'] ?? '',
         'price' => $__online && price_to_cents($c['price'] ?? null) ? reservation_money(price_to_cents($c['price'])) : ''], $classes, array_keys($classes)),
     'schedule' => array_map(fn($s) => ['class' => $s['class'], 'day' => $s['day'], 'time' => $s['time'], 'who' => instructor_name($s['instructor'] ?? '')], $schedule),
-    'bookMonths' => $settings['book_months'],
+    'bookWeeks' => $settings['book_weeks'],
     'taken' => (object)seats_overview(),   // obsadenosť termínov z databázy
     'extra' => $__ov['extra'],             // jednorazové lekcie navyše
     'cancelled' => $__ov['cancelled'],     // zrušené termíny rozvrhu

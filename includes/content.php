@@ -143,6 +143,7 @@ function content_apply(array $d, array $o): array {
         foreach (['name', 'tag', 'lead', 'text', 'pos', 'price'] as $k) if (array_key_exists($k, $i)) $r['individual'][$k] = c_str($i[$k]);
         if (array_key_exists('for', $i))    $r['individual']['for'] = c_lines($i['for']);
         if (array_key_exists('images', $i)) $r['individual']['images'] = c_lines($i['images']);
+        if (array_key_exists('video', $i))  $r['individual']['video'] = (c_str($i['video']) !== '' && video_exists(c_str($i['video']))) ? c_str($i['video']) : null;
         if (c_str($r['individual']['name'] ?? '') === '') $r['individual']['name'] = $b['name'];
         if (isset($i['duration'])) $r['individual']['duration'] = max(5, min(240, (int)$i['duration']));
         if (is_array($i['variants'] ?? null)) {
@@ -183,7 +184,8 @@ function content_apply(array $d, array $o): array {
             $ini = '';
             foreach (preg_split('/\s+/u', $name) ?: [] as $w) { if ($w !== '' && mb_strlen($ini) < 2) $ini .= mb_strtoupper(mb_substr($w, 0, 1)); }
             $list[] = ['name' => $name, 'role' => c_str($m['role'] ?? ''), 'initials' => $ini, 'photo' => c_str($m['photo'] ?? '') ?: null,
-                       'bio' => c_str($m['bio'] ?? ''), 'focus' => c_lines($m['focus'] ?? [])];
+                       'bio' => c_str($m['bio'] ?? ''), 'focus' => c_lines($m['focus'] ?? []),
+                       'instructor' => preg_match('/^[a-z0-9-]{1,40}$/', (string)($m['instructor'] ?? '')) ? $m['instructor'] : ''];
         }
         $r['team'] = $list;
     }
@@ -261,7 +263,8 @@ function content_apply(array $d, array $o): array {
     if (isset($o['settings']) && is_array($o['settings'])) {
         $s = $o['settings'];
         if (isset($s['voucher_validity_months'])) $r['settings']['voucher_validity_months'] = max(1, min(60, (int)$s['voucher_validity_months']));
-        if (isset($s['book_months']))             $r['settings']['book_months'] = max(1, min(24, (int)$s['book_months']));
+        if (isset($s['book_weeks']))              $r['settings']['book_weeks'] = max(1, min(104, (int)$s['book_weeks']));
+        elseif (isset($s['book_months']))         $r['settings']['book_weeks'] = max(1, min(104, (int)round((int)$s['book_months'] * 52 / 12)));   // staré nastavenie v mesiacoch
         if (array_key_exists('google_reviews_url', $s)) $r['settings']['google_reviews_url'] = c_str($s['google_reviews_url']) ?: null;
         if (array_key_exists('pass_price', $s))   $r['settings']['pass_price'] = c_str($s['pass_price']);
     }
@@ -326,5 +329,33 @@ function media_files(string $ext = 'jpg'): array {
         if (is_file($f) && in_array(strtolower(pathinfo($f, PATHINFO_EXTENSION)), $exts, true) && !str_ends_with($f, '-poster.jpg')) $out['uploads/' . basename($f)] = 'Nahrané';
     }
     ksort($out);
+    return $out;
+}
+
+/**
+ * Špeciálne balíky (Vianoce, Nový rok, …). Ukladá sa v admine; kým nič neuložíte, platí vianočná ponuka.
+ * Vráti null, ak sa nemá nič zobraziť (žiadne balíky alebo vypršal dátum „Zobrazovať do“).
+ * @return array{title:string,note:string,until:string,button_text:string,button_url:string,items:array}|null
+ */
+function offers_default(): array {
+    return ['title' => 'Vianoce v Organic', 'note' => 'predaj do 24. 12. 2026 · poukážky aj e-mailom', 'until' => '2026-12-24',
+        'button_text' => 'Objednať', 'button_url' => 'poukazky.php',
+        'items' => [
+            ['name' => 'Vianočná ochutnávka', 'text' => '1 úvodná individuálna lekcia + 2 skupinové reformery. Platnosť do konca februára.', 'price' => '54 €', 'old' => '85 €'],
+            ['name' => 'Novoročný štart', 'text' => 'Reformer 1× týždenne, 12 lekcií. Platnosť do polovice apríla.', 'price' => '199 €', 'old' => '222 €'],
+        ]];
+}
+function offers_get(bool $ignoreDate = false): ?array {
+    $o = content_load()['offers'] ?? null;
+    if (!is_array($o)) $o = offers_default();
+    $items = [];
+    foreach (is_array($o['items'] ?? null) ? $o['items'] : [] as $i) {
+        if (is_array($i) && c_str($i['name'] ?? '') !== '') $items[] = ['name' => c_str($i['name']), 'text' => c_str($i['text'] ?? ''), 'price' => c_str($i['price'] ?? ''), 'old' => c_str($i['old'] ?? '')];
+    }
+    $until = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($o['until'] ?? '')) ? $o['until'] : '';
+    $out = ['title' => c_str($o['title'] ?? ''), 'note' => c_str($o['note'] ?? ''), 'until' => $until,
+        'button_text' => c_str($o['button_text'] ?? ''), 'button_url' => c_str($o['button_url'] ?? ''), 'items' => $items];
+    if ($ignoreDate) return $out;
+    if (!$items || ($until !== '' && $until < date('Y-m-d'))) return null;
     return $out;
 }

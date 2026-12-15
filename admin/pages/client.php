@@ -86,6 +86,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 else flash('Na permanentke už nie je vstup.', 'err');
             }
         } else flash('Permanentka už nie je platná.', 'err');
+    } elseif (isset($_POST['delete_pass'])) {
+        // permanentka pridaná omylom: odstráni sa aj s históriou; rezervácie ostanú, len sa odpoja od permanentky
+        $pid = (int)($_POST['pass_id'] ?? 0);
+        $p = $pdo->prepare('SELECT name FROM passes WHERE id = ? AND client_id = ?');
+        $p->execute([$pid, $id]);
+        if ($pname = $p->fetchColumn()) {
+            $pdo->prepare('UPDATE reservations SET pass_id = NULL WHERE pass_id = ?')->execute([$pid]);
+            $pdo->prepare('DELETE FROM pass_log WHERE pass_id = ?')->execute([$pid]);
+            $pdo->prepare('DELETE FROM passes WHERE id = ? AND client_id = ?')->execute([$pid, $id]);
+            flash('Permanentka „' . $pname . '“ je odstránená.');
+        } else flash('Permanentka sa nenašla.', 'err');
     } elseif (isset($_POST['adjust'])) {
         // ručná oprava zostatku (prenos z iného systému, omyl, bonus); do histórie sa zapíše s poznámkou
         $pid = (int)($_POST['pass_id'] ?? 0);
@@ -127,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!session_info($class, $date, $time)) {
             flash('Vyberte lekciu zo zoznamu.', 'err');
         } else {
-            $q = $pdo->prepare("SELECT * FROM reservations WHERE client_id = ? AND class_id = ? AND session_date = ? AND session_time = ? AND status = 'on_site' LIMIT 1");
+            $q = $pdo->prepare("SELECT * FROM reservations WHERE client_id = ? AND class_id = ? AND session_date = ? AND session_time = ? AND status IN ('on_site','paid') ORDER BY (status = 'paid') DESC LIMIT 1");
             $q->execute([$id, $class, $date, $time]);
             $r = $q->fetch();
             if (!$r) {
@@ -180,13 +191,24 @@ $fmt = fn(int $c, int $n): string => implode(' · ', array_filter([$c ? ($c > 0 
 $daysLeft = fn(string $d): int => (int)((strtotime($d) - strtotime($today)) / 86400);
 $ini = implode('', array_map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)), array_slice(preg_split('/\s+/u', trim($client['name'])) ?: [], 0, 2)));
 
+// lekcie, na ktoré je klientka prihlásená (tie sa v zozname ukážu ako prvé a označia sa)
+$booked = [];
+$qb = $pdo->prepare("SELECT class_id, session_date, session_time FROM reservations WHERE client_id = ? AND status IN ('paid','on_site') AND session_date >= CURDATE() ORDER BY session_date, session_time");
+$qb->execute([$id]);
+foreach ($qb->fetchAll() as $r) $booked[$r['class_id'] . '|' . $r['session_date'] . '|' . substr((string)$r['session_time'], 0, 5)] = true;
+
 // lekcie na rýchly zápis: dnes a nasledujúce 2 týždne
 $slots = [];
 foreach (upcoming_sessions(14) as $s) {
     if ($s['cancelled'] || new DateTimeImmutable($s['date'] . ' ' . $s['time']) < new DateTimeImmutable('now -3 hours')) continue;
     $d = new DateTimeImmutable($s['date']);
-    $slots[$s['class'] . '|' . $s['date'] . '|' . $s['time']] = ($s['date'] === $today ? 'Dnes' : days_sk()[(int)$d->format('N')] . ' ' . $d->format('j. n.')) . ' ' . $s['time'] . ' – ' . $classes[$s['class']]['name'];
+    $key = $s['class'] . '|' . $s['date'] . '|' . $s['time'];
+    $slots[$key] = (isset($booked[$key]) ? '✓ PRIHLÁSENÁ: ' : '') . ($s['date'] === $today ? 'Dnes' : days_sk()[(int)$d->format('N')] . ' ' . $d->format('j. n.')) . ' ' . $s['time'] . ' – ' . $classes[$s['class']]['name'];
 }
+// prihlásené lekcie hore, ostatné za nimi; ak nie je prihlásená nikam, treba lekciu vybrať ručne
+$slots = array_intersect_key($slots, $booked) + $slots;
+$slotDefault = (string)(array_key_first(array_intersect_key($slots, $booked)) ?? '');
+$slots = ['' => $slotDefault === '' ? '— vyberte lekciu —' : '— iná lekcia —'] + $slots;
 
 // permanentky zoskupené podľa cvičenia pre výber v okne
 $groups = [];
@@ -221,7 +243,7 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
   <p class="lead" style="margin-bottom:1rem">Vyberte lekciu a spôsob platby. Ak klientka nemá rezerváciu, vytvorí sa. Ak ju má, použije sa tá existujúca.</p>
   <form method="post" action="<?= e($self) ?>">
     <?= csrf_field() ?>
-    <?php f_select('slot', 'Lekcia', $slots, (string)array_key_first($slots)); ?>
+    <?php f_select('slot', 'Lekcia', $slots, $slotDefault, ['hint' => $slotDefault !== '' ? 'Predvolená je lekcia, na ktorú je klientka prihlásená.' : 'Klientka nie je prihlásená na žiadnu lekciu. Vyberte lekciu, na ktorú prišla.']); ?>
     <div class="actions" style="margin-top:1rem">
       <?php if ($bal['cents'] > 0 || $bal['entries'] > 0): ?><button class="btn primary" name="walkin" value="pass">✓ Odpočítať z permanentky</button><?php endif; ?>
       <button class="btn" name="walkin" value="cash">Hotovosť</button>
@@ -279,6 +301,9 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
             <?php f_text('until', 'Platná do', date('j.n.Y', strtotime($p['valid_until'])), ['max' => 12]); ?>
           </div>
           <div class="actions"><button class="btn sm primary" name="adjust" value="1" data-confirm="Uložiť zmenu tejto permanentky?">Uložiť zmenu</button></div>
+        </form>
+        <form method="post" action="<?= e($self) ?>" style="margin-top:.8rem"><?= csrf_field() ?><input type="hidden" name="pass_id" value="<?= (int)$p['id'] ?>">
+          <button class="btn sm ghost danger" name="delete_pass" value="1" data-confirm="Odstrániť permanentku „<?= e($p['name']) ?>“ navždy, aj s jej históriou? Použite to len, ak bola pridaná omylom.">Odstrániť permanentku</button>
         </form>
       </details>
     </article>

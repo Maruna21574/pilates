@@ -386,11 +386,11 @@
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec'];
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  /* Dopredu sa dá rezervovať 12 mesiacov (aktuálny + ďalších 11); mení sa tu */
-  const BOOK_MONTHS = Math.max(1, Math.min(24, +OP.bookMonths || 12));
+  /* Dopredu sa dá rezervovať podľa nastavenia v admine (týždne) */
+  const BOOK_WEEKS = Math.max(1, Math.min(104, +OP.bookWeeks || 52));
   const MONTH_NAMES = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
   const today0 = (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); })();
-  const horizonEnd = new Date(today0.getFullYear(), today0.getMonth() + BOOK_MONTHS, 0);   // posledný deň posledného mesiaca
+  const horizonEnd = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate() + BOOK_WEEKS * 7 - 1);   // posledný deň, na ktorý sa dá rezervovať
 
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function buildSessions(daysAhead) {
@@ -685,6 +685,24 @@
       btn.disabled = false;
     });
   }
+
+  /* Individuálna hodina z okna inštruktorky */
+  $$('.team-modal').forEach(d => {
+    const f = $('.ind-form', d), t = $('[data-ind-toggle]', d);
+    if (!f || !t) return;
+    t.addEventListener('click', () => { f.hidden = !f.hidden; if (!f.hidden) $('input[name=name]', f).focus(); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const m = $('.form-msg', f), btn = $('button[type=submit]', f);
+      btn.disabled = true; m.hidden = true;
+      try {
+        const j = await (await fetch('api/individual.php', { method: 'POST', body: new FormData(f) })).json();
+        m.className = 'form-msg ' + (j.ok ? 'ok' : 'err'); m.textContent = j.message; m.hidden = false;
+        if (j.ok) f.reset();
+      } catch { m.className = 'form-msg err'; m.textContent = 'Správu sa nepodarilo odoslať. Skúste to prosím neskôr alebo nám zavolajte.'; m.hidden = false; }
+      btn.disabled = false;
+    });
+  });
 
   /* Contact form */
   const cf = $('#contactForm');

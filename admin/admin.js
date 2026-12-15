@@ -121,13 +121,61 @@
     renumber(list);
   });
 
+  /* okno s náhľadmi: z neho sa vyberie fotka alebo video namiesto rozbaľovacieho zoznamu */
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  let galDlg = null;
+  function openGallery(sel, kind, title) {
+    if (!galDlg) {
+      galDlg = document.createElement('dialog'); galDlg.className = 'gal-dialog';
+      galDlg.addEventListener('click', e => { if (e.target === galDlg) galDlg.close(); });
+      document.body.appendChild(galDlg);
+    }
+    const thumb = o => kind === 'video' ? (o.dataset.poster || BLANK) : '../assets/media/' + o.value;
+    galDlg.innerHTML = '';
+    const head = document.createElement('div'); head.className = 'gal-head';
+    head.innerHTML = '<strong></strong><button type="button" class="btn ghost">Zavrieť</button>';
+    $('strong', head).textContent = title;
+    $('button', head).addEventListener('click', () => galDlg.close());
+    galDlg.appendChild(head);
+    const body = document.createElement('div'); body.className = 'gal-body'; galDlg.appendChild(body);
+    const add = (o, group) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gal-item' + (o.value === sel.value ? ' on' : '');
+      if (o.value === '') { b.innerHTML = '<span class="gal-none">✕</span><small></small>'; $('small', b).textContent = o.textContent; }
+      else { b.innerHTML = '<img loading="lazy" alt=""><small></small>'; $('img', b).src = thumb(o); $('small', b).textContent = o.textContent; }
+      b.addEventListener('click', () => { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); galDlg.close(); });
+      group.appendChild(b);
+    };
+    const section = label => {
+      if (label) { const h = document.createElement('h4'); h.textContent = label; body.appendChild(h); }
+      const g = document.createElement('div'); g.className = 'gal-grid'; body.appendChild(g); return g;
+    };
+    let top = null;
+    [...sel.children].forEach(c => {
+      if (c.tagName === 'OPTGROUP') { const g = section(c.label); [...c.children].forEach(o => add(o, g)); }
+      else { top = top || section(''); add(c, top); }
+    });
+    galDlg.showModal();
+  }
+
   /* výber a nahrávanie obrázkov */
   function initPickers(root = document) {
     $$('[data-picker]', root).forEach(p => {
       if (p.dataset.ready) return; p.dataset.ready = '1';
       const sel = $('select', p), prev = $('.pk-prev', p), file = $('input[type=file]', p), msg = $('.pk-msg', p);
-      const sync = () => { prev.src = sel.value ? '../assets/media/' + sel.value : 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };
+      const kind = p.dataset.kind === 'video' ? 'video' : 'image';
+      const sync = () => {
+        const o = sel.selectedOptions[0];
+        prev.src = !sel.value ? BLANK : (kind === 'video' ? (o?.dataset.poster || BLANK) : '../assets/media/' + sel.value);
+        const nm = $('.pk-name', p); if (nm) nm.textContent = sel.value ? (o?.textContent || sel.value) : 'nič nevybrané';
+      };
       sel.addEventListener('change', sync);
+      const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'btn ghost pk-pick';
+      pick.textContent = kind === 'video' ? 'Vybrať video…' : 'Vybrať z galérie…';
+      const nm = document.createElement('small'); nm.className = 'pk-name';
+      sel.hidden = true; sel.before(pick, nm); sync();
+      const open = () => openGallery(sel, kind, kind === 'video' ? 'Vyberte video' : 'Vyberte fotku');
+      pick.addEventListener('click', open); prev.addEventListener('click', open); prev.style.cursor = 'pointer';
+      if (!file) return;
       file.addEventListener('change', async () => {
         const f = file.files[0]; if (!f) return;
         msg.className = 'pk-msg'; msg.textContent = 'Nahrávam…';

@@ -69,7 +69,33 @@ page_hero('O nás', 'Štúdio <span class="script" style="font-size:1.15em">zdra
       <h4>Na hodine nájdete</h4>
       <ul class="list-check"><?php foreach ($m['focus'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
     <?php endif; ?>
-    <a class="btn btn-primary btn-sm" href="rezervacia.php">Rezervovať lekciu</a>
+    <?php
+    $myLessons = [];
+    if (!empty($m['instructor'])) foreach ($schedule as $s) if (($s['instructor'] ?? '') === $m['instructor'] && isset($classes[$s['class']])) $myLessons[] = $s;
+    usort($myLessons, fn($a, $b) => [$a['day'], $a['time']] <=> [$b['day'], $b['time']]);
+    $dayNames = [1 => 'Pondelok', 2 => 'Utorok', 3 => 'Streda', 4 => 'Štvrtok', 5 => 'Piatok', 6 => 'Sobota', 7 => 'Nedeľa'];
+    if ($myLessons): ?>
+      <h4>Jej hodiny</h4>
+      <ul class="list-check team-lessons"><?php foreach ($myLessons as $s): ?><li><a href="rezervacia.php?class=<?= e($s['class']) ?>"><?= e($dayNames[$s['day']] ?? '') ?> <?= e($s['time']) ?> – <?= e($classes[$s['class']]['name']) ?></a></li><?php endforeach; ?></ul>
+    <?php endif; ?>
+    <div class="team-actions">
+      <a class="btn btn-primary btn-sm" href="rezervacia.php">Rezervovať lekciu</a>
+      <button class="btn btn-ghost-dark btn-sm" type="button" data-ind-toggle>Dohodnúť individuálnu hodinu</button>
+    </div>
+    <form class="ind-form" hidden>
+      <h4>Individuálna hodina s&nbsp;<?= e($m['name']) ?></h4>
+      <p class="muted">Napíšte nám, kedy by vám to vyhovovalo, a ozveme sa vám.</p>
+      <input type="hidden" name="instructor" value="<?= e($m['name']) ?>">
+      <div class="field"><label for="ti-<?= $i ?>-name">Meno</label><input id="ti-<?= $i ?>-name" name="name" required autocomplete="name" maxlength="120"></div>
+      <div class="field"><label for="ti-<?= $i ?>-email">E-mail</label><input id="ti-<?= $i ?>-email" name="email" type="email" required autocomplete="email"></div>
+      <div class="field"><label for="ti-<?= $i ?>-phone">Telefón <span class="muted">(nepovinné)</span></label><input id="ti-<?= $i ?>-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30"></div>
+      <div class="field"><label for="ti-<?= $i ?>-msg">Správa</label><textarea id="ti-<?= $i ?>-msg" name="message" required maxlength="3000" placeholder="Napr. vhodné dni a časy, váš cieľ alebo zdravotné obmedzenia"></textarea></div>
+      <label class="check"><input type="checkbox" name="gdpr" value="1" required>
+        <span>Súhlasím so spracovaním osobných údajov na účel vybavenia mojej žiadosti. Podrobnosti v <a href="ochrana-udajov.php" target="_blank" rel="noopener">zásadách ochrany osobných údajov</a>.</span></label>
+      <div class="hp" aria-hidden="true"><label>Nevyplňujte <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn-primary" type="submit">Odoslať žiadosť</button>
+      <div class="form-msg" hidden></div>
+    </form>
   </div>
 </dialog>
 <?php endforeach; ?>

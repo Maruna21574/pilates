@@ -157,6 +157,18 @@ function db_migrate(PDO $pdo): void {
         sent_at DATETIME NULL,
         KEY by_mailing (mailing_id, status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS lesson_requests (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        instructor VARCHAR(80) NOT NULL,
+        name VARCHAR(140) NOT NULL,
+        email VARCHAR(190) NOT NULL,
+        phone VARCHAR(30) NULL,
+        message TEXT NOT NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'new',
+        created_at DATETIME NOT NULL,
+        handled_at DATETIME NULL,
+        KEY by_status (status, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     if (!$pdo->query("SHOW COLUMNS FROM session_overrides LIKE 'instructor'")->fetch()) {
         $pdo->exec("ALTER TABLE session_overrides ADD COLUMN instructor VARCHAR(40) NULL");
     }
@@ -447,7 +459,20 @@ function reservation_notify(array $row, bool $paidNow = false): bool {
         'waitlist' => "lekcia je momentálne obsadená, zapísali sme vás ako náhradníka. Ak sa miesto uvoľní, ozveme sa vám:",
         default    => "prijali sme vašu rezerváciu:",
     };
-    $client = "Dobrý deň,\n\n$intro\n\n  $what\n\n"
+    // zostatok permanentky klientky (podľa e-mailu), ak nejakú platnú má
+    $balanceTxt = '';
+    if (($pdo = db()) && !empty($row['email']) && function_exists('client_balance')) {
+        try {
+            $cid = $pdo->prepare('SELECT id FROM clients WHERE LOWER(email) = LOWER(?) LIMIT 1');
+            $cid->execute([$row['email']]);
+            if ($cid = $cid->fetchColumn()) {
+                $b = client_balance($pdo, (int)$cid);
+                $parts = array_filter([$b['cents'] > 0 ? 'kredit ' . reservation_money($b['cents']) : '', $b['entries'] > 0 ? plural_entries($b['entries']) : '']);
+                if ($parts) $balanceTxt = 'Váš zostatok na permanentke: ' . implode(' a ', $parts) . ' (platnosť do ' . date('j. n. Y', strtotime($b['until'])) . ").\n\n";
+            }
+        } catch (Throwable) {}
+    }
+    $client = "Dobrý deň,\n\n$intro\n\n  $what\n\n" . $balanceTxt
         . "Ak potrebujete niečo zmeniť alebo rezerváciu zrušiť, napíšte nám na {$site['email']} alebo zavolajte na {$site['phone']}.\n\n"
         . "{$site['name']}\n{$site['address']}\n";
     app_mail($row['email'], mail_enc("Rezervácia – {$site['name']}"), $client, [

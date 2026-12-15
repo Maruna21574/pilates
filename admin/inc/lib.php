@@ -162,6 +162,8 @@ const ADMIN_NAV = [
         ['reservations', 'Rezervácie a platby', 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 15l2 2 4-4'],
         ['sessions',     'Termíny lekcií',      'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'],
         ['mailing',  'E-maily klientom',   'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 7l9 6 9-6'],
+        ['requests', 'Žiadosti o individuálnu', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
+        ['revenue',  'Tržba',              'M4 19V9M10 19V5M16 19v-7M22 19H2'],
         ['passtypes',    'Permanentky a ceny',  'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
         ['clients',      'Klienti a permanentky','M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M17 14a6 6 0 0 1 4 6'],
     ]],
@@ -169,7 +171,8 @@ const ADMIN_NAV = [
         ['classes',    'Cvičenia',             'M4 7h16M4 12h16M4 17h10'],
         ['individual', 'Individuálne lekcie',  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
         ['prices',     'Ceny',                 'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
-        ['schedule',   'Rozvrh',               'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 3v4M15 3v4'],
+        ['offers',     'Špeciálne balíky',     'M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.500a2.500 2.500 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.500a2.500 2.500 0 1 0 0-5C13 2 12 7 12 7z'],
+        ['schedule',   'Rozvrh',              'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 3v4M15 3v4'],
         ['team',       'Tím',                  'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M17 14a6 6 0 0 1 4 6'],
         ['reviews',    'Recenzie',             'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.500l6.100-.9z'],
         ['faq',        'Časté otázky',         'M12 17v.01M12 13.500a2.500 2.500 0 1 0-2.400-3.200M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0z'],
@@ -201,7 +204,7 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <title><?= e($title) ?> | Admin – <?= e($site['name']) ?></title>
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="stylesheet" href="../assets/css/fonts.css">
-  <link rel="stylesheet" href="admin.css?v=12">
+  <link rel="stylesheet" href="admin.css?v=13">
 </head>
 <body class="admin">
 <div class="shell">
@@ -234,7 +237,7 @@ function admin_foot(): void { ?>
     </main>
   </div>
 </div>
-<script src="admin.js?v=6" defer data-csrf="<?= e(csrf_token()) ?>"></script>
+<script src="admin.js?v=7" defer data-csrf="<?= e(csrf_token()) ?>"></script>
 </body>
 </html>
 <?php }
@@ -306,6 +309,25 @@ function f_image(string $name, string $label, string $value = '', array $o = [])
           </select>
           <label class="btn-up">Nahrať nový obrázok<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
           <small class="pk-msg" aria-live="polite"></small>
+        </div>
+      </div>
+    </div>
+<?php }
+
+/** Výber videa z knižnice (okno s náhľadmi). Nové video sa nahráva v časti Videá. */
+function f_video(string $name, string $label, string $value = '', array $o = []): void {
+    global $videos;
+    $poster = fn(string $f) => '../assets/media/' . video_poster_path($f);
+    ?><div class="fld picker<?= !empty($o['class']) ? ' ' . e($o['class']) : '' ?>" data-picker data-kind="video">
+      <span class="lbl"><?= e($label) ?></span>
+      <div class="pk">
+        <img class="pk-prev" src="<?= $value !== '' ? e($poster($value)) : 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' ?>" alt="" width="96" height="72">
+        <div class="pk-ctl">
+          <select name="<?= e($name) ?>">
+            <option value="">— žiadne video —</option>
+            <?php foreach ($videos as $v): ?><option value="<?= e($v['file']) ?>" data-poster="<?= e($poster($v['file'])) ?>"<?= $v['file'] === $value ? ' selected' : '' ?>><?= e($v['title'] !== '' ? $v['title'] : $v['file']) ?></option><?php endforeach; ?>
+          </select>
+          <small class="pk-msg"><?= e($o['hint'] ?? 'Nové video nahráte v časti Videá.') ?></small>
         </div>
       </div>
     </div>

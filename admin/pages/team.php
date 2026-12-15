@@ -11,7 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = in_line($r['name'] ?? '', 60);
         if ($name === '') continue;
         $list[] = ['name' => $name, 'role' => in_line($r['role'] ?? '', 60), 'photo' => in_media($r['photo'] ?? '') ?: null,
-                   'bio' => in_str($r['bio'] ?? '', 700), 'focus' => in_lines($r['focus'] ?? '', 6, 120)];
+                   'bio' => in_str($r['bio'] ?? '', 700), 'focus' => in_lines($r['focus'] ?? '', 6, 120),
+                   'instructor' => preg_match('/^[a-z0-9-]{1,40}$/', (string)($r['instructor'] ?? '')) ? $r['instructor'] : ''];
     }
     save_content('team', $list, $list ? 'Tím je uložený.' : 'Tím je prázdny – na webe sa nezobrazí žiadna osoba.');
     redirect(admin_url('team'));
@@ -29,6 +30,7 @@ function team_item(string $n, array $m): void {
       <?php f_text("m[$n][role]", 'Rola', (string)($m['role'] ?? ''), ['max' => 60, 'placeholder' => 'Inštruktorka']); ?>
       <?php f_area("m[$n][bio]", 'Predstavenie (zobrazí sa po kliknutí na meno)', (string)($m['bio'] ?? ''), ['max' => 700, 'rows' => 4, 'class' => 'full']); ?>
       <?php f_area("m[$n][focus]", 'Na hodine nájdete (každý bod na nový riadok)', implode("\n", $m['focus'] ?? []), ['max' => 800, 'rows' => 3]); ?>
+      <?php f_select("m[$n][instructor]", 'Je to inštruktorka z rozvrhu?', ['' => '— nie / nezobrazovať hodiny —'] + array_column($GLOBALS['instructors'], 'name', 'id'), (string)($m['instructor'] ?? ''), ['hint' => 'Ak vyberiete, v okne osoby na stránke O nás sa ukážu hodiny z rozvrhu, ktoré vedie.']); ?>
       <?php f_image("m[$n][photo]", 'Fotka (nepovinné)', (string)($m['photo'] ?? ''), ['hint' => '']); ?>
     </div>
   </article>

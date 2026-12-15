@@ -90,7 +90,7 @@ function class_item(string $n, array $c, array $videoOpts): void {
         <div class="fld"><span class="lbl">Výrez fotky (kde je hlavný záber)</span>
           <div class="row2"><div class="suffix" data-s="% zľava"><input type="number" name="c[<?= e($n) ?>][px]" value="<?= e($pos[0]) ?>" min="0" max="100" aria-label="Vodorovne"></div><div class="suffix" data-s="% zhora"><input type="number" name="c[<?= e($n) ?>][py]" value="<?= e($pos[1]) ?>" min="0" max="100" aria-label="Zvisle"></div></div>
           <small>50 / 50 = stred. Mení sa, keď je na kartách osoba orezaná.</small></div>
-        <?php f_select("c[$n][video]", 'Video na stránke cvičení', ['' => '— žiadne —'] + $videoOpts, (string)($c['video'] ?? ''), ['hint' => 'Ak je video, zobrazí sa namiesto fotky.']); ?>
+        <?php f_video("c[$n][video]", 'Video na stránke cvičení', (string)($c['video'] ?? ''), ['hint' => 'Ak je video, zobrazí sa namiesto fotky. Nové video nahráte v časti Videá.']); ?>
       </div>
     </article>
 <?php }
