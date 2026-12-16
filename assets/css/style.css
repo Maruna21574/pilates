@@ -979,3 +979,45 @@ dialog { overscroll-behavior: contain; }
 .offer-price b { font-size: 1.9rem; font-weight: 500; }
 .offer-price s { margin-left: .4rem; color: rgba(255,255,255,.55); }
 .offers-btn { margin-top: 1.4rem; background: #fff; color: var(--t800, #1f3b38); }
+
+/* cenník: boxy členstva a tabuľky cien */
+.pl-valid { display: table; margin: 0 auto 1.4rem; padding: .55rem 1.3rem; border-radius: 999px; background: var(--t100); color: var(--t800); font-weight: 500; text-align: center; }
+.pl-members { padding: 1.8rem; border-radius: 26px; background: var(--grad-deep); box-shadow: var(--shadow); }
+.pl-members h2 { margin: 0 0 1.3rem; color: #fff; }
+.pl-members-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .9rem; }
+.pl-member { display: flex; flex-direction: column; padding: 1.2rem 1.1rem; border-radius: 18px; background: #fff; color: var(--ink); border: 2px solid transparent; }
+.pl-member.hi { border-color: #d2ab88; }
+.pl-member h3 { margin: 0 0 .7rem; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; color: var(--t600); }
+.pl-member p { margin: 0; }
+.pl-what { line-height: 1.45; }
+.pl-mvalid { margin-top: .7rem !important; font-size: .85rem; color: var(--muted); flex: 1; }
+.pl-mprice { margin-top: .6rem; font-size: 2rem; font-weight: 500; line-height: 1.1; }
+.pl-per { font-size: .85rem; color: var(--muted); }
+.pl-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-top: 1.2rem; }
+.pl-card { grid-column: 1 / -1; padding: 1.5rem 1.6rem; border-radius: 22px; background: #fff; box-shadow: 0 14px 34px -26px rgba(31,59,56,.5); }
+.pl-card.half { grid-column: auto; }
+.pl-card h3 { margin: 0 0 .4rem; }
+.pl-sub { margin: 0 0 .4rem; color: var(--muted); font-size: .95rem; }
+.pl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(4.6rem, auto); gap: .3rem 1rem; align-items: baseline; padding: .85rem 0; border-top: 1px solid var(--t100); }
+.pl-card h3 + .pl-row { border-top: 0; }
+.pl-name strong { display: block; font-weight: 500; }
+.pl-name small { display: block; color: var(--muted); font-size: .84rem; line-height: 1.4; }
+.pl-valid-col { font-size: .88rem; color: var(--muted); white-space: nowrap; }
+.pl-price { text-align: right; font-size: 1.2rem; font-weight: 500; white-space: nowrap; }
+.pl-terms { margin-top: 1.2rem; }
+.pl-terms p { margin: .5rem 0 0; }
+.pl-services { margin-top: 3rem; }
+@media (max-width: 800px) {
+  .pl-groups { grid-template-columns: minmax(0, 1fr); }
+  .pl-members { padding: 1.3rem 1rem; }
+  .pl-members-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .pl-member { padding: 1rem .8rem; }
+  .pl-member:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pl-member h3 { letter-spacing: .06em; }
+  .pl-mprice { font-size: 1.7rem; }
+  .pl-card { padding: 1.2rem 1.1rem; }
+  .pl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pl-valid-col { grid-column: 1; grid-row: 2; }
+  .pl-valid-col:empty { display: none; }
+  .pl-price { grid-column: 2; grid-row: 1; }
+}

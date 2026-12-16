@@ -30,6 +30,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             redirect('index.php');
         }
+        $staff = staff_find((string)($_POST['user'] ?? ''));
+        if ($staff && password_verify((string)($_POST['pass'] ?? ''), (string)$staff['hash'])) {
+            clear_fails();
+            session_regenerate_id(true);
+            $_SESSION = ['auth' => true, 'staff' => mb_strtolower((string)$staff['email']), 'last' => time(), 'csrf' => bin2hex(random_bytes(24))];
+            redirect(admin_url('calendar'));
+        }
         record_fail();
         usleep(700000);                       // spomalí automatické hádanie hesiel
         $left = LOGIN_MAX_FAILS - count(recent_fails());
@@ -60,7 +67,7 @@ $flashes = flashes();
       <?php if ($error): ?><div class="flash err" role="alert"><?= e($error) ?></div><?php endif; ?>
       <form method="post" autocomplete="on">
         <?= csrf_field() ?>
-        <label><span>Meno</span><input name="user" value="<?= e((string)($_POST['user'] ?? '')) ?>" autocomplete="username" required autofocus></label>
+        <label><span>Meno alebo e-mail</span><input name="user" value="<?= e((string)($_POST['user'] ?? '')) ?>" autocomplete="username" required autofocus></label>
         <label><span>Heslo</span><input type="password" name="pass" autocomplete="current-password" required></label>
         <button class="btn primary" type="submit"<?= $lock > 0 ? ' disabled' : '' ?>>Prihlásiť sa</button>
       </form>

@@ -17,6 +17,7 @@ function up_out(bool $ok, array $d = [], int $code = 200): never {
 }
 
 if (!is_logged_in()) up_out(false, ['message' => 'Nie ste prihlásený.'], 401);
+if (is_staff()) up_out(false, ['message' => 'Na toto nemáte oprávnenie.'], 403);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') up_out(false, ['message' => 'Neplatná požiadavka.'], 405);
 if (!csrf_valid()) up_out(false, ['message' => 'Platnosť stránky vypršala. Obnovte ju a skúste znova.'], 400);
 

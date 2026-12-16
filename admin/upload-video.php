@@ -18,6 +18,7 @@ function vo(bool $ok, array $d = [], int $code = 200): never {
 }
 
 if (!is_logged_in()) vo(false, ['message' => 'Nie ste prihlásený.'], 401);
+if (is_staff()) vo(false, ['message' => 'Na toto nemáte oprávnenie.'], 403);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') vo(false, ['message' => 'Neplatná požiadavka.'], 405);
 if (!csrf_valid()) vo(false, ['message' => 'Platnosť stránky vypršala. Obnovte ju a skúste znova.'], 400);
 

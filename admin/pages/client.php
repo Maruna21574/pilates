@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             flash('Permanentka je upravená.');
         }
-    } elseif (isset($_POST['sms'])) {
+    } elseif (isset($_POST['sms']) && !is_staff()) {
         [$ok, $m] = sms_manual((string)$client['phone'], (string)($_POST['text'] ?? ''));
         $ok ? flash('SMS odišla na ' . $m . '.') : flash('SMS sa nepodarilo odoslať: ' . $m, 'err');
     } elseif (isset($_POST['walkin'])) {
@@ -223,10 +223,10 @@ foreach ($catalog as $t) $groups[$t['group']][] = $t;
     <p><?= e(implode(' · ', array_filter([$client['phone'], (string)$client['email']]))) ?: 'Bez kontaktu' ?><?= $client['note'] !== '' ? ' · ' . e($client['note']) : '' ?></p>
   </div>
   <div class="cact">
-    <?php if (sms_enabled() && sms_normalize_phone((string)$client['phone'])): ?>
+    <?php if (!is_staff() && sms_enabled() && sms_normalize_phone((string)$client['phone'])): ?>
       <button type="button" class="btn" data-sms data-sms-name="<?= e($client['name']) ?>" data-sms-text="Organic Pilates: ">✉ Poslať SMS</button>
     <?php endif; ?>
-    <?php if (!empty($client['email'])): ?><a class="btn ghost" href="<?= e(admin_url('mailing', ['to' => (int)$client['id']])) ?>">✉ Napísať e-mail</a><?php endif; ?>
+    <?php if (!is_staff() && !empty($client['email'])): ?><a class="btn ghost" href="<?= e(admin_url('mailing', ['to' => (int)$client['id']])) ?>">✉ Napísať e-mail</a><?php endif; ?>
     <button type="button" class="btn primary" data-dialog-open="addPass">+ Pridať permanentku</button>
   </div>
 </section>
@@ -395,7 +395,7 @@ if ($smsHist): ?>
 </section>
 <?php endif; ?>
 
-<?php if (sms_enabled()) admin_sms_dialog('smsOne', $self, 'sms', 'SMS pre', ''); ?>
+<?php if (!is_staff() && sms_enabled()) admin_sms_dialog('smsOne', $self, 'sms', 'SMS pre', ''); ?>
 
 <dialog id="addPass" class="card" style="max-width:520px;width:calc(100% - 2rem);border:0;padding:1.5rem">
   <form method="post" action="<?= e($self) ?>">

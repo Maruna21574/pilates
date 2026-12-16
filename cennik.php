@@ -44,9 +44,45 @@ function service_card(string $id, array $item, string $href, string $btn): void 
 <?php }
 ?>
 
+<?php require_once __DIR__ . '/includes/pricing.php'; $pricing = pricing_get(); ?>
 <section class="section" style="padding-top:3rem">
   <div class="wrap">
-    <div class="svc-head reveal">
+    <?php if ($pricing['valid'] !== ''): ?><p class="pl-valid reveal"><?= e($pricing['valid']) ?></p><?php endif; ?>
+    <?php if ($pricing['cards']): ?>
+    <div class="pl-members reveal">
+      <?php if ($pricing['cards_title'] !== ''): ?><h2><?= e($pricing['cards_title']) ?></h2><?php endif; ?>
+      <div class="pl-members-grid">
+        <?php foreach ($pricing['cards'] as $c): ?>
+        <div class="pl-member<?= $c['highlight'] ? ' hi' : '' ?>">
+          <h3><?= e($c['name']) ?></h3>
+          <p class="pl-what"><?= e($c['freq']) ?><?= $c['freq'] !== '' && $c['count'] !== '' ? '<br>' : '' ?><?= e($c['count']) ?></p>
+          <p class="pl-mvalid"><?= e($c['valid']) ?></p>
+          <b class="pl-mprice"><?= e($c['price']) ?></b>
+          <p class="pl-per"><?= e($c['per']) ?></p>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
+    <?php if ($pricing['groups']): ?>
+    <div class="pl-groups">
+      <?php foreach ($pricing['groups'] as $g): ?>
+      <div class="pl-card reveal<?= $g['half'] ? ' half' : '' ?>">
+        <h3><?= e($g['title']) ?></h3>
+        <?php if ($g['sub'] !== ''): ?><p class="pl-sub"><?= e($g['sub']) ?></p><?php endif; ?>
+        <?php foreach ($g['rows'] as $r): ?>
+        <div class="pl-row">
+          <div class="pl-name"><strong><?= e($r['name']) ?></strong><?php if ($r['note'] !== '' || $r['old'] !== ''): ?><small><?= e($r['note']) ?><?php if ($r['old'] !== ''): ?><?= $r['note'] !== '' ? ' · ' : '' ?>bežne <s><?= e($r['old']) ?></s><?php endif; ?></small><?php endif; ?></div>
+          <span class="pl-valid-col"><?= e($r['valid']) ?></span>
+          <b class="pl-price"><?= e($r['price']) ?></b>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
+    <div class="svc-head reveal pl-services">
       <h2>Vyberte si službu</h2>
       <a class="btn btn-ghost-dark btn-sm" href="rezervacia.php">Rezervácia lekcií</a>
     </div>
@@ -56,32 +92,13 @@ function service_card(string $id, array $item, string $href, string $btn): void 
       <?php service_card('individualne', $individual, 'kontakt.php', 'Dohodnúť lekciu'); ?>
     </div>
 
-    <?php if ($price_tables): ?>
-    <div class="ptables">
-      <div class="svc-head reveal">
-        <div>
-          <h2><?= e(T('pass_title')) ?></h2>
-          <p class="ptables-lead"><?= e(T('pass_text')) ?><?php if (T('price_valid') !== ''): ?> <b><?= e(T('price_valid')) ?></b><?php endif; ?></p>
-        </div>
+    <div class="pass pass-gift reveal">
+      <div>
+        <h3>Súkromná lekcia pre vašu skupinu</h3>
+        <p>Pre firmu, partiu kamarátov aj rodinu pripravíme lekciu na mieru, v termíne, ktorý vám vyhovuje.</p>
       </div>
-      <div class="ptables-grid">
-        <?php foreach ($price_tables as $t): ?>
-        <div class="ptable reveal">
-          <h3><?= e($t['title']) ?></h3>
-          <div class="ptable-scroll"><table>
-            <thead><tr><?php foreach ($t['head'] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead>
-            <tbody>
-              <?php foreach ($t['rows'] as $row): ?>
-              <tr><?php foreach ($row as $i => $cell): ?><<?= $i === 0 ? 'th scope="row"' : 'td' ?>><?= e($cell) ?></<?= $i === 0 ? 'th' : 'td' ?>><?php endforeach; ?></tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table></div>
-        </div>
-        <?php endforeach; ?>
-      </div>
-      <?php if (T('price_note') !== ''): ?><p class="ptables-note reveal"><?= e(T('price_note')) ?></p><?php endif; ?>
+      <a class="btn btn-primary btn-sm" href="kontakt.php">Rezervovať</a>
     </div>
-    <?php endif; ?>
 
     <?php $offers = offers_get(); if ($offers): ?>
     <div class="offers reveal">
@@ -102,13 +119,12 @@ function service_card(string $id, array $item, string $href, string $btn): void 
     </div>
     <?php endif; ?>
 
-    <div class="pass pass-gift reveal">
-      <div>
-        <h3>Súkromná lekcia pre vašu skupinu</h3>
-        <p>Pre firmu, partiu kamarátov aj rodinu pripravíme lekciu na mieru, v termíne, ktorý vám vyhovuje.</p>
-      </div>
-      <a class="btn btn-primary btn-sm" href="kontakt.php">Rezervovať</a>
+    <?php if ($pricing['terms']): ?>
+    <div class="pl-card pl-terms reveal">
+      <?php if ($pricing['terms_title'] !== ''): ?><h3><?= e($pricing['terms_title']) ?></h3><?php endif; ?>
+      <?php foreach ($pricing['terms'] as $t): ?><p><?= e($t) ?></p><?php endforeach; ?>
     </div>
+    <?php endif; ?>
 
     <div class="pass pass-gift reveal">
       <div>

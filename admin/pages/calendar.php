@@ -133,7 +133,7 @@ $now = new DateTimeImmutable('now');
         $slot = $s['class'] . '|' . $date . '|' . $s['time'];
         $open = !$s['cancelled'] && new DateTimeImmutable("$date {$s['time']}") >= $now; ?>
       <article class="cal-item<?= $s['cancelled'] ? ' off' : '' ?><?= count($in) >= $s['capacity'] ? ' full' : '' ?>" style="border-left-color:<?= e($classes[$s['class']]['color'] ?? '#5a8a84') ?>">
-        <div class="cal-top"><b><?= e($s['time']) ?></b><?php if (!$s['cancelled']): ?><a href="<?= e(admin_url('reservations', ['slot' => $slot])) ?>" title="Otvoriť lekciu a odpočítať"><?= count($in) ?> / <?= (int)$s['capacity'] ?> →</a><?php else: ?><span class="tag">zrušená</span><?php endif; ?></div>
+        <div class="cal-top"><b><?= e($s['time']) ?></b><?php if (!$s['cancelled'] && is_staff()): ?><span><?= count($in) ?> / <?= (int)$s['capacity'] ?></span><?php elseif (!$s['cancelled']): ?><a href="<?= e(admin_url('reservations', ['slot' => $slot])) ?>" title="Otvoriť lekciu a odpočítať"><?= count($in) ?> / <?= (int)$s['capacity'] ?> →</a><?php else: ?><span class="tag">zrušená</span><?php endif; ?></div>
         <div class="cal-name"><?= e($classes[$s['class']]['name']) ?><?= ($n = instructor_name($s['instructor'])) !== '' ? ' <small>· ' . e($n) . '</small>' : '' ?></div>
         <?php if ($in || $wait): ?>
         <ul class="cal-people">

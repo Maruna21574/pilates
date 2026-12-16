@@ -12,7 +12,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('E-mail nie je platný.', 'err'); redirect(admin_url('clients')); }
         redirect(admin_url('client', ['id' => client_for($pdo, $name, $email, $phone)]));
     }
-    if (isset($_POST['import'])) {
+    if (isset($_POST['import']) && !is_staff()) {
         // riadok: meno ; e-mail ; telefón ; kredit v € ; platnosť do   (oddelené tabulátorom, bodkočiarkou alebo čiarkou)
         $type = pass_catalog()[(string)($_POST['rates'] ?? '')] ?? pass_catalog()['k38'];
         $made = 0; $passes = 0; $bad = [];
@@ -90,7 +90,7 @@ $counts = ['all' => $cnt['total'], 'active' => $cnt['active'], 'credit' => $cnt[
 
 $select = "SELECT c.*, b.cents, b.entries, b.until, v.visits, v.last_visit $base$whereSql ORDER BY $order";
 
-if (($_GET['export'] ?? '') === '1') {      // export aktuálneho výberu do CSV (otvorí sa v Exceli)
+if (($_GET['export'] ?? '') === '1' && !is_staff()) {      // export aktuálneho výberu do CSV (otvorí sa v Exceli)
     $st = $pdo->prepare($select); $st->execute($args);
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="klienti-' . date('Y-m-d') . '.csv"');
@@ -139,7 +139,7 @@ admin_head('Klienti', 'clients', 'Všetky klientky, ich permanentky a zostatok k
 <section class="card">
   <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem">
     <span class="note" style="padding:.4rem .8rem">Zobrazených <?= count($rows) ?> z <?= $total ?><?= $q !== '' ? ' (hľadanie „' . e($q) . '“)' : '' ?></span>
-    <a class="btn sm ghost" href="<?= e($url(['export' => '1'])) ?>">⬇ Exportovať do CSV</a>
+    <?php if (!is_staff()): ?><a class="btn sm ghost" href="<?= e($url(['export' => '1'])) ?>">⬇ Exportovať do CSV</a><?php endif; ?>
   </div>
   <?php if (!$rows): ?><p>Nikto sa nenašiel.</p><?php else: ?>
   <div style="overflow-x:auto"><table class="tbl">
@@ -189,6 +189,7 @@ admin_head('Klienti', 'clients', 'Všetky klientky, ich permanentky a zostatok k
   </details>
 </section>
 
+<?php if (!is_staff()): ?>
 <section class="card">
   <details>
     <summary class="sum-h plus">Import klientok a kreditu (z Calendiari alebo z tabuľky)</summary>
@@ -204,4 +205,5 @@ admin_head('Klienti', 'clients', 'Všetky klientky, ich permanentky a zostatok k
     </form>
   </details>
 </section>
+<?php endif; ?>
 <?php admin_foot();

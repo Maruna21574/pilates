@@ -63,7 +63,31 @@ function creds_save(array $d): bool {
     return @rename($tmp, creds_file());
 }
 
-function is_logged_in(): bool { return !empty($_SESSION['auth']); }
+/* ---------- obmedzené prístupy (inštruktorky): len kalendár, klienti a permanentky ---------- */
+
+/** Účty sú v data/staff.json.php (nikdy nie v gite): [{"email": "...", "hash": "..."}]. Zmazaním účtu zo súboru sa prístup zruší. */
+function staff_load(): array {
+    $f = content_dir() . '/staff.json.php';
+    $raw = is_file($f) ? @file_get_contents($f) : false;
+    if ($raw === false) return [];
+    if (str_starts_with($raw, CREDS_GUARD)) $raw = substr($raw, strlen(CREDS_GUARD));
+    $d = json_decode($raw, true);
+    return is_array($d) ? $d : [];
+}
+function staff_find(string $email): ?array {
+    $email = mb_strtolower(trim($email));
+    foreach (staff_load() as $a) {
+        if (is_array($a) && !empty($a['hash']) && $email !== '' && mb_strtolower((string)($a['email'] ?? '')) === $email) return $a;
+    }
+    return null;
+}
+function is_staff(): bool { return isset($_SESSION['staff']); }
+const STAFF_PAGES = ['calendar', 'clients', 'client'];
+
+function is_logged_in(): bool {
+    if (empty($_SESSION['auth'])) return false;
+    return !is_staff() || staff_find((string)$_SESSION['staff']) !== null;
+}
 function require_login(): void {
     if (!is_logged_in()) redirect('login.php');
 }
@@ -170,7 +194,8 @@ const ADMIN_NAV = [
     ['Obsah webu', [
         ['classes',    'Cvičenia',             'M4 7h16M4 12h16M4 17h10'],
         ['individual', 'Individuálne lekcie',  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
-        ['prices',     'Ceny',                 'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
+        ['pricelist',  'Cenník na webe',       'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'],
+        ['prices',     'Ceny služieb',         'M4 7a2 2 0 0 1 2-2h8l6 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 15h6M12 9v6'],
         ['offers',     'Špeciálne balíky',     'M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.500a2.500 2.500 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.500a2.500 2.500 0 1 0 0-5C13 2 12 7 12 7z'],
         ['schedule',   'Rozvrh',              'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M9 3v4M15 3v4'],
         ['team',       'Tím',                  'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M17 14a6 6 0 0 1 4 6'],
@@ -211,7 +236,8 @@ function admin_head(string $title, string $active = 'home', string $sub = ''): v
   <aside class="side" id="side">
     <a class="side-brand" href="index.php"><img src="../assets/img/logo-white.png" alt="<?= e($site['name']) ?>" width="150"><span>Správa webu</span></a>
     <nav aria-label="Admin menu">
-      <?php foreach (ADMIN_NAV as [$group, $items]): ?>
+      <?php foreach (ADMIN_NAV as [$group, $items]):
+          if (is_staff() && !($items = array_filter($items, fn($it) => in_array($it[0], STAFF_PAGES, true)))) continue; ?>
         <?php if ($group !== 'Prehľad'): ?><h3><?= e($group) ?></h3><?php endif; ?>
         <?php foreach ($items as [$id, $label, $path]): ?>
           <a href="<?= e(admin_url($id)) ?>"<?= $id === $active ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?= e($path) ?>"/></svg><?= e($label) ?></a>
